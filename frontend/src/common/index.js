@@ -180,6 +180,18 @@ const backApis = {
 
 
   //? 🔵 Media Endpoints
+  getMediaAssets: {
+    url: `${backDomain}/api/admin/media`,
+    method: "GET",
+  },
+  getBucketMedia: {
+    url: `${backDomain}/api/admin/media/bucket`,
+    method: "GET",
+  },
+  getMediaStats: {
+    url: `${backDomain}/api/admin/media/stats`,
+    method: "GET",
+  },
   mediaPresign: {
     url: `${backDomain}/api/admin/media/presign`,
     method: "POST",
@@ -187,6 +199,18 @@ const backApis = {
   mediaCommit: {
     url: `${backDomain}/api/admin/media/commit`,
     method: "POST",
+  },
+  updateMediaAsset: (id) => ({
+    url: `${backDomain}/api/admin/media/${id}`,
+    method: "PATCH",
+  }),
+  deleteMediaAsset: (id) => ({
+    url: `${backDomain}/api/admin/media/${id}`,
+    method: "DELETE",
+  }),
+  deleteMediaByKey: {
+    url: `${backDomain}/api/admin/media`,
+    method: "DELETE",
   },
 };
 

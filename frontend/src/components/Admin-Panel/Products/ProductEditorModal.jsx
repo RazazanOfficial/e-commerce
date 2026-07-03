@@ -3,7 +3,6 @@
 //? 🔵 Required Modules
 
 import { useEffect, useMemo, useState } from "react";
-import axios from "axios";
 import apiClient from "@/common/apiClient";
 import { toast } from "react-toastify";
 import {
@@ -17,6 +16,8 @@ import {
 import backApis from "@/common";
 import { cn } from "@/lib/utils";
 import ProductMediaEditor from "./ProductMediaEditor";
+import MediaPickerModal from "@/components/Admin-Panel/Media/MediaPickerModal";
+import { uploadAdminMedia } from "@/lib/adminMedia";
 
 //* 🟢 Editor Constants
 const TABS = [
@@ -150,6 +151,7 @@ export default function ProductEditorModal({
   const [editingImgIndex, setEditingImgIndex] = useState(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
 
   const titleText = isEdit ? "ویرایش محصول" : "ایجاد محصول";
   const isActiveProduct = isActiveStatus(form.status);
@@ -507,40 +509,20 @@ export default function ProductEditorModal({
       setUploadingImage(true);
       setUploadProgress(0);
 
-      const presignRes = await apiClient.post(backApis.mediaPresign.url, {
-        mimeType: file.type,
-        fileName: file.name,
+      const media = await uploadAdminMedia({
+        file,
+        usage: ["products"],
+        title: form.title || file.name.replace(/\.[^.]+$/, ""),
+        alt: imgAlt || form.title || file.name.replace(/\.[^.]+$/, ""),
+        onProgress: setUploadProgress,
       });
 
-      const presigned = presignRes?.data;
-      const upload = presigned?.upload;
-      if (!upload?.url || !upload?.method) {
-        throw new Error("پاسخ presign نامعتبر است");
-      }
-
-      await axios({
-        method: upload.method,
-        url: upload.url,
-        data: file,
-        headers: upload.headers || { "Content-Type": file.type },
-        onUploadProgress: (progressEvent) => {
-          if (!progressEvent.total) return;
-          setUploadProgress(Math.round((progressEvent.loaded * 100) / progressEvent.total));
-        },
-      });
-
-      const commitRes = await apiClient.post(backApis.mediaCommit.url, {
-        key: presigned.key,
-        originalName: file.name,
-        kind: "image",
-      });
-
-      const publicUrl = commitRes?.data?.data?.publicUrl || presigned.publicUrl;
+      const publicUrl = media?.publicUrl;
       if (!publicUrl) throw new Error("آدرس عمومی فایل دریافت نشد");
 
       setImgUrl(publicUrl);
-      setImgAlt((prev) => prev || form.title || file.name.replace(/\.[^.]+$/, ""));
-      toast.success("تصویر آپلود شد؛ حالا می‌توانید آن را به گالری اضافه کنید");
+      setImgAlt((prev) => prev || form.title || media?.alt || media?.title || file.name.replace(/\.[^.]+$/, ""));
+      toast.success("تصویر در کتابخانه رسانه آپلود شد؛ حالا می‌توانید آن را به گالری اضافه کنید");
     } catch (err) {
       console.error(err);
       toast.error(err?.response?.data?.message || err?.message || "آپلود تصویر ناموفق بود");
@@ -548,6 +530,15 @@ export default function ProductEditorModal({
       setUploadingImage(false);
     }
   };
+
+  const handlePickMedia = (media) => {
+    const url = String(media?.url || media?.publicUrl || "").trim();
+    if (!url) return;
+    setImgUrl(url);
+    setImgAlt((prev) => prev || media?.alt || media?.title || media?.originalName || form.title || "تصویر محصول");
+    toast.success("تصویر از کتابخانه رسانه انتخاب شد");
+  };
+
 
   const addOrUpdateImage = () => {
     const url = String(imgUrl || "").trim();
@@ -923,6 +914,7 @@ export default function ProductEditorModal({
               uploadProgress={uploadProgress}
               error={errors.images}
               onUploadFile={handleImageFileUpload}
+              onPickFromLibrary={() => setMediaPickerOpen(true)}
               onChangeUrl={setImgUrl}
               onChangeAlt={setImgAlt}
               onCancelEdit={cancelEditImage}
@@ -963,6 +955,15 @@ export default function ProductEditorModal({
           ) : null}
         </div>
       ) : null}
+
+      <MediaPickerModal
+        open={mediaPickerOpen}
+        onClose={() => setMediaPickerOpen(false)}
+        usage="products"
+        title="انتخاب تصویر محصول"
+        description="از تصاویر موجود در کتابخانه رسانه برای گالری محصول استفاده کن."
+        onSelect={handlePickMedia}
+      />
     </AdminModal>
   );
 }

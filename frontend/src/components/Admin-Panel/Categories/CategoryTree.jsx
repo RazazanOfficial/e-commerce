@@ -3,7 +3,6 @@
 //? 🔵 Required Modules
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import axios from "axios";
 import { toast } from "react-toastify";
 import {
   ArrowDown,
@@ -25,8 +24,8 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import apiClient from "@/common/apiClient";
-import backApis from "@/common";
+import MediaPickerModal from "@/components/Admin-Panel/Media/MediaPickerModal";
+import { uploadAdminMedia } from "@/lib/adminMedia";
 import {
   AdminBadge,
   AdminButton,
@@ -218,7 +217,7 @@ function KeywordTagsInput({ tags, draft, onChangeTags, onChangeDraft }) {
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           onBlur={handleBlur}
-          placeholder={(tags || []).length ? "کلمه بعدی..." : "موبایل، تبلت، گوشی هوشمند"}
+          placeholder={(tags || []).length ? "کلمه بعدی..." : ""}
           className="h-7 min-w-36 flex-1 bg-transparent text-sm text-[var(--adm-text)] placeholder:text-[var(--adm-text-muted)] focus:outline-none"
         />
       </div>
@@ -237,6 +236,7 @@ function CategoryImageUploader({
 }) {
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const handleUpload = async (event) => {
     const file = event.target.files?.[0];
@@ -252,47 +252,31 @@ function CategoryImageUploader({
       setUploading(true);
       setProgress(0);
 
-      const presignRes = await apiClient.post(backApis.mediaPresign.url, {
-        mimeType: file.type,
-        fileName: file.name,
-        folder: "categories",
+      const media = await uploadAdminMedia({
+        file,
+        usage: ["categories"],
+        title: name || file.name.replace(/\.[^.]+$/, ""),
+        alt: imageAlt || name || file.name.replace(/\.[^.]+$/, ""),
+        onProgress: setProgress,
       });
 
-      const presigned = presignRes?.data;
-      const upload = presigned?.upload;
-      if (!upload?.url || !upload?.method) {
-        throw new Error("پاسخ presign نامعتبر است");
-      }
-
-      await axios({
-        method: upload.method,
-        url: upload.url,
-        data: file,
-        headers: upload.headers || { "Content-Type": file.type },
-        onUploadProgress: (progressEvent) => {
-          if (!progressEvent.total) return;
-          setProgress(Math.round((progressEvent.loaded * 100) / progressEvent.total));
-        },
-      });
-
-      const commitRes = await apiClient.post(backApis.mediaCommit.url, {
-        key: presigned.key,
-        originalName: file.name,
-        kind: "image",
-      });
-
-      const publicUrl = commitRes?.data?.data?.publicUrl || presigned.publicUrl;
+      const publicUrl = media?.publicUrl;
       if (!publicUrl) throw new Error("آدرس عمومی فایل دریافت نشد");
 
       onChangeImage(publicUrl);
-      onChangeImageAlt(imageAlt || name || file.name.replace(/\.[^.]+$/, ""));
-      toast.success("تصویر دسته‌بندی آپلود شد");
+      onChangeImageAlt(imageAlt || name || media?.alt || media?.title || file.name.replace(/\.[^.]+$/, ""));
+      toast.success("تصویر دسته‌بندی در کتابخانه رسانه آپلود شد");
     } catch (err) {
       console.error(err);
       toast.error(err?.response?.data?.message || err?.message || "آپلود تصویر ناموفق بود");
     } finally {
       setUploading(false);
     }
+  };
+
+  const handlePickMedia = (media) => {
+    onChangeImage(media?.url || media?.publicUrl || "");
+    onChangeImageAlt(imageAlt || media?.alt || media?.title || media?.originalName || name || "تصویر دسته‌بندی");
   };
 
   return (
@@ -318,6 +302,9 @@ function CategoryImageUploader({
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm font-semibold text-[var(--adm-text)]">تصویر دسته‌بندی</p>
+              <p className="text-xs text-[var(--adm-text-muted)]">
+                می‌توانی تصویر جدید آپلود کنی یا از کتابخانه رسانه انتخاب کنی.
+              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -335,6 +322,16 @@ function CategoryImageUploader({
                   حذف تصویر
                 </AdminButton>
               ) : null}
+
+              <AdminButton
+                variant="secondary"
+                size="sm"
+                onClick={() => setPickerOpen(true)}
+                disabled={disabled || uploading}
+                leftIcon={ImageIcon}
+              >
+                انتخاب از رسانه‌ها
+              </AdminButton>
 
               <label
                 className={cn(
@@ -370,8 +367,8 @@ function CategoryImageUploader({
             <AdminField
               label={
                 <FieldHelpLabel
-                  label="آدرس تصویر"
-                  description="آدرس عمومی تصویر دسته‌بندی است. می‌توانی آن را با آپلود خودکار پر کنی یا یک URL معتبر وارد کنی."
+                  label="لینک تصویر"
+                  description="آدرس عمومی تصویر دسته‌بندی است. بهتر است آن را از کتابخانه رسانه انتخاب کنی تا بعداً قابل مدیریت باشد."
                 />
               }
               hint="اختیاری"
@@ -399,13 +396,21 @@ function CategoryImageUploader({
                 disabled={disabled || uploading}
                 value={imageAlt}
                 onChange={(e) => onChangeImageAlt(e.target.value)}
-                placeholder="مثلاً: تصویر دسته موبایل"
                 variant="filled"
               />
             </AdminField>
           </div>
         </div>
       </div>
+
+      <MediaPickerModal
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        usage="categories"
+        title="انتخاب تصویر دسته‌بندی"
+        description="از تصاویر موجود در کتابخانه رسانه برای این دسته استفاده کنید."
+        onSelect={handlePickMedia}
+      />
     </div>
   );
 }
@@ -572,10 +577,7 @@ function CategoryFormPanel({
       <div className={cn("space-y-5", !isModal && "p-5")}>
         <section className="space-y-4">
           <div>
-            <SectionTitle
-              title="اطلاعات اصلی"
-              description="اطلاعات پایه دسته‌بندی شامل نام، اسلاگ، والد و توضیحاتی است که ساختار فروشگاه را مشخص می‌کند."
-            />
+            <p>اطلاعت دسته‌بندی</p>
           </div>
 
           <AdminField
@@ -590,7 +592,6 @@ function CategoryFormPanel({
             <AdminInput
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="مثلاً: موبایل و تبلت"
               variant="filled"
             />
           </AdminField>
@@ -609,7 +610,6 @@ function CategoryFormPanel({
               <AdminInput
                 value={slug}
                 onChange={(e) => setSlug(normalizeSlugInput(e.target.value))}
-                placeholder="mobile-tablet"
                 dir="ltr"
                 className="text-left"
                 variant="filled"
@@ -624,7 +624,7 @@ function CategoryFormPanel({
             label={
               <FieldHelpLabel
                 label="والد"
-                description="با انتخاب والد، این دسته به زیر‌دسته تبدیل می‌شود. هنگام ساخت زیر‌دسته از دکمه +، والد ثابت و غیرقابل تغییر است."
+                description="با انتخاب والد، این دسته به زیر‌دسته تبدیل می‌شود."
               />
             }
             hint={isParentLocked ? "ثابت" : "برای ساخت درخت دسته‌بندی"}
@@ -643,24 +643,6 @@ function CategoryFormPanel({
                 ))}
               </AdminSelect>
             )}
-          </AdminField>
-
-          <AdminField
-            label={
-              <FieldHelpLabel
-                label="توضیحات"
-                description="توضیح کوتاهی درباره کاربرد یا محتوای این دسته است و می‌تواند در صفحه دسته‌بندی یا برای مدیریت داخلی استفاده شود."
-              />
-            }
-            hint="اختیاری"
-          >
-            <AdminTextarea
-              rows={4}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="توضیح کوتاه برای استفاده داخلی یا صفحه دسته‌بندی"
-              variant="filled"
-            />
           </AdminField>
 
           <label className="flex items-center justify-between gap-3 rounded-2xl border border-[color:var(--adm-border)] bg-[var(--adm-surface-2)] px-4 py-3">
@@ -722,7 +704,6 @@ function CategoryFormPanel({
             <AdminInput
               value={metaTitle}
               onChange={(e) => setMetaTitle(e.target.value)}
-              placeholder="مثلاً: خرید موبایل و تبلت"
               variant="filled"
             />
           </AdminField>
@@ -740,7 +721,6 @@ function CategoryFormPanel({
               rows={3}
               value={metaDescription}
               onChange={(e) => setMetaDescription(e.target.value)}
-              placeholder="مثلاً: مشاهده و خرید انواع موبایل، تبلت و لوازم جانبی با قیمت مناسب."
               variant="filled"
             />
           </AdminField>

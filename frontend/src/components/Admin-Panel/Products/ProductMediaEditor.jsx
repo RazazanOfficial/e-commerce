@@ -16,6 +16,7 @@ export default function ProductMediaEditor({
   uploadProgress,
   error,
   onUploadFile,
+  onPickFromLibrary,
   onChangeUrl,
   onChangeAlt,
   onCancelEdit,
@@ -35,23 +36,33 @@ export default function ProductMediaEditor({
               <p className="text-sm font-semibold text-[var(--adm-text)]">آپلود مستقیم تصویر</p>
               <p className="text-xs text-[var(--adm-text-muted)]">فایل از مرورگر مستقیم روی Cloud Space آپلود و سپس commit می‌شود.</p>
             </div>
-            <label
-              className={cn(
-                "inline-flex h-10 cursor-pointer items-center justify-center rounded-xl px-4 text-sm font-semibold transition",
-                uploadingImage
-                  ? "pointer-events-none bg-[var(--adm-surface-2)] text-[var(--adm-text-muted)]"
-                  : "bg-[var(--adm-primary)] text-[var(--adm-on-primary)] hover:opacity-90"
-              )}
-            >
-              {uploadingImage ? `در حال آپلود ${uploadProgress || 0}%` : "انتخاب تصویر"}
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={onPickFromLibrary}
                 disabled={uploadingImage}
-                onChange={onUploadFile}
-              />
-            </label>
+                className="inline-flex h-10 items-center justify-center rounded-xl border border-[color:var(--adm-border)] bg-[var(--adm-surface)] px-4 text-sm font-semibold text-[var(--adm-text)] transition hover:bg-[var(--adm-surface-2)] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                انتخاب از رسانه‌ها
+              </button>
+              <label
+                className={cn(
+                  "inline-flex h-10 cursor-pointer items-center justify-center rounded-xl px-4 text-sm font-semibold transition",
+                  uploadingImage
+                    ? "pointer-events-none bg-[var(--adm-surface-2)] text-[var(--adm-text-muted)]"
+                    : "bg-[var(--adm-primary)] text-[var(--adm-on-primary)] hover:opacity-90"
+                )}
+              >
+                {uploadingImage ? `در حال آپلود ${uploadProgress || 0}%` : "آپلود تصویر"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  disabled={uploadingImage}
+                  onChange={onUploadFile}
+                />
+              </label>
+            </div>
           </div>
           {uploadingImage ? (
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--adm-surface-2)]">
