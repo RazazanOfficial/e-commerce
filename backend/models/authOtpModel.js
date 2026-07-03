@@ -23,7 +23,7 @@ const authOtpSchema = mongoose.Schema(
       index: true,
     },
     codeHash: { type: String, required: true, select: false },
-    expiresAt: { type: Date, required: true, index: true },
+    expiresAt: { type: Date, required: true },
     consumedAt: { type: Date, default: null, index: true },
     attempts: { type: Number, default: 0, min: 0 },
     maxAttempts: { type: Number, default: 5, min: 1 },
@@ -31,7 +31,7 @@ const authOtpSchema = mongoose.Schema(
   { timestamps: true }
 );
 
-authOtpSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+authOtpSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0, name: "auth_otp_expires_at_ttl" });
 authOtpSchema.index({ phone: 1, purpose: 1, consumedAt: 1, createdAt: -1 });
 
 const AuthOtpModel = mongoose.model("AuthOtp", authOtpSchema);

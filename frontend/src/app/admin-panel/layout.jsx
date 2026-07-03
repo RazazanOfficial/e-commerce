@@ -21,6 +21,9 @@ import {
   Monitor,
   Moon,
   Folder,
+  Images,
+  ListChecks,
+  Truck,
 } from "lucide-react";
 
 
@@ -115,6 +118,21 @@ export default function AdminPanelLayout({ children }) {
         href: "/admin-panel/all-products",
         label: "محصولات",
         icon: <ShoppingBag size={16} />,
+      },
+      {
+        href: "/admin-panel/product-config/option-catalogs",
+        label: "گزینه‌های محصول",
+        icon: <ListChecks size={16} />,
+      },
+      {
+        href: "/admin-panel/shipping",
+        label: "ارسال سفارش",
+        icon: <Truck size={16} />,
+      },
+      {
+        href: "/admin-panel/media",
+        label: "رسانه‌ها",
+        icon: <Images size={16} />,
       },
       {
         href: "/admin-panel/settings",

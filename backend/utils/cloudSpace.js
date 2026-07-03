@@ -1,5 +1,4 @@
 //? 🔵 Required Modules
-const crypto = require("crypto");
 const path = require("path");
 const AWS = require("aws-sdk");
 
@@ -100,13 +99,61 @@ function extFromMime(mimeType) {
 }
 
 
-function generateObjectKey({ mimeType, prefix = "" }) {
-  const ts = Date.now();
-  const rand = crypto.randomBytes(4).toString("hex");
-  const ext = extFromMime(mimeType);
+function toIranDateParts(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-US-u-ca-persian", {
+    timeZone: "Asia/Tehran",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
 
+  const pick = (type) => parts.find((p) => p.type === type)?.value || "";
+  return {
+    year: pick("year").padStart(4, "0"),
+    month: pick("month").padStart(2, "0"),
+    day: pick("day").padStart(2, "0"),
+    hour: pick("hour").padStart(2, "0"),
+    minute: pick("minute").padStart(2, "0"),
+    second: pick("second").padStart(2, "0"),
+  };
+}
+
+function normalizeOriginalName(rawName = "") {
+  const base = path.basename(String(rawName || "media"), path.extname(String(rawName || "")));
+  const cleaned = base
+    .normalize("NFKC")
+    .trim()
+    .toLowerCase()
+    .replace(/[\u200c\u200d]/g, "-")
+    .replace(/[\s_]+/g, "-")
+    .replace(/[^\p{L}\p{N}-]+/gu, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 90);
+
+  return cleaned || "media";
+}
+
+function generateReadableFileName({ mimeType, originalName, fileName }) {
+  const provided = originalName || fileName || "media";
+
+  // Extension must always be derived from trusted mimeType, not from a user-edited name.
+  // If an admin accidentally types the wrong extension in the upload modal, the backend
+  // still stores the object with the real extension for the selected file type.
+  const ext = extFromMime(mimeType);
+  const safeBase = normalizeOriginalName(provided);
+  const { year, month, day, hour, minute, second } = toIranDateParts();
+
+  return `${safeBase}-${year}_${month}_${day}-${hour}_${minute}_${second}.${ext}`;
+}
+
+function generateObjectKey({ mimeType, prefix = "", originalName, fileName }) {
   const safePrefix = String(prefix || "").replace(/^\/+|\/+$/g, "");
-  const base = `${ts}-${rand}.${ext}`;
+  const base = generateReadableFileName({ mimeType, originalName, fileName });
   return safePrefix ? `${safePrefix}/${base}` : base;
 }
 
