@@ -169,6 +169,13 @@ const ProductSchema = new Schema(
       required: requiredIfActive,
       lowercase: true,
       trim: true,
+      validate: {
+        validator(value) {
+          if (!value) return this.status !== "ACTIVE";
+          return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(String(value));
+        },
+        message: "اسلاگ محصول نامعتبر است",
+      },
     },
     shortDescription: {
       type: String,

@@ -79,10 +79,19 @@ const validateAndNormalizeSlug = async (slug, currentId = null) => {
   }
 
   const cleaned = String(slug).trim().toLowerCase();
-  const slugRegex = /^[a-z0-9-]+$/;
+  const slugRegex = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-  if (!cleaned || !slugRegex.test(cleaned)) {
-    throw new Error("اسلاگ نامعتبر است (فقط حروف انگلیسی، ارقام و -)");
+  if (!cleaned) {
+    throw new Error("اسلاگ (slug) محصول الزامی است");
+  }
+  if (!slugRegex.test(cleaned)) {
+    if (cleaned.endsWith("-")) {
+      throw new Error("اسلاگ محصول نباید با خط تیره تمام شود");
+    }
+    if (cleaned.startsWith("-")) {
+      throw new Error("اسلاگ محصول نباید با خط تیره شروع شود");
+    }
+    throw new Error("اسلاگ نامعتبر است (فقط حروف انگلیسی، ارقام و خط تیره بین کلمات)");
   }
 
   const exists = await Product.exists({
@@ -154,7 +163,7 @@ const parseIntegerField = (
 };
 
 //* 🟢 validateCurrency Utility
-const ALLOWED_CURRENCIES_FALLBACK = new Set(["IRT", "IRR", "USD"]);
+const ALLOWED_CURRENCIES_FALLBACK = new Set(["TOMAN", "RIAL", "DOLLAR", "EURO", "IRT", "IRR", "USD", "EUR"]);
 
 const PRODUCT_HTML_SANITIZE_OPTIONS = {
   allowedTags: [
@@ -286,7 +295,7 @@ const normalizeTags = (tags) => {
   }
   if (typeof tags === "string") {
     return tags
-      .split(",")
+      .split(/[،,]/)
       .map((t) => t.trim().toLowerCase())
       .filter(Boolean);
   }

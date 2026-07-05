@@ -13,7 +13,7 @@ const apiLimiter = require("./middlewares/rateLimitMid");
 const errorHandler = require("./middlewares/errorHandlerMid");
 const loggerMiddleware = require("./middlewares/loggerMid");
 const { swaggerUi, swaggerSpec, swaggerUiOptions } = require("./config/swagger");
-const { runAuthOtpMaintenance, startAuthOtpCleanupInterval } = require("./utils/authOtpMaintenance");
+const { ensureDefaultCurrencyCatalogs } = require("./utils/currencyCatalogDefaults");
 
 //* 🟢 Express App
 const app = express();
@@ -50,8 +50,13 @@ const PORT = process.env.PORT || 9999;
 
 const startServer = async () => {
   const dbStatus = await connectDB();
-  await runAuthOtpMaintenance();
-  startAuthOtpCleanupInterval();
+  if (dbStatus?.["Database Status"] === "Connected") {
+    try {
+      await ensureDefaultCurrencyCatalogs();
+    } catch (err) {
+      console.error("ensureDefaultCurrencyCatalogs error:", err);
+    }
+  }
   app.listen(PORT, () => {
     console.table({
       "Server Status": "Running",

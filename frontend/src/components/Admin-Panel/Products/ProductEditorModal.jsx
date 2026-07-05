@@ -1,7 +1,6 @@
 "use client";
 
 //? 🔵 Required Modules
-
 import { useEffect, useMemo, useState } from "react";
 import apiClient from "@/common/apiClient";
 import { toast } from "react-toastify";
@@ -28,6 +27,28 @@ const TABS = [
   { id: "seo", label: "سئو" },
 ];
 
+const FIELD_HELP = {
+  title: "نام اصلی محصول که در پنل و صفحه محصول نمایش داده می‌شود.",
+  slug: "آدرس یکتای محصول در سایت. فقط حروف انگلیسی، عدد و خط تیره مجاز است؛ خط تیره هنگام تایپ آزاد است اما نباید اول یا آخر مقدار نهایی باشد.",
+  categoryId: "دسته‌ای که محصول داخل آن قرار می‌گیرد. زیردسته‌ها با خط تیره در ابتدای نام مشخص شده‌اند.",
+  status: "پیش‌نویس برای ذخیره ناقص، فعال برای نمایش در سایت، و آرشیو برای خارج کردن محصول از چرخه فروش استفاده می‌شود.",
+  visible: "وقتی محصول فعال باشد، این گزینه تعیین می‌کند در سایت دیده شود یا نه. برای پیش‌نویس و آرشیو همیشه غیرفعال است.",
+  tags: "تگ‌ها برای پیدا کردن، گروه‌بندی و فیلتر مدیریتی محصول استفاده می‌شوند. با ویرگول فارسی یا انگلیسی جدا کن.",
+  price: "قیمتی که مشتری در سایت برای این محصول می‌بیند.",
+  currency: "واحد پول از کاتالوگ واحدهای پول خوانده می‌شود و در دیتابیس به‌صورت کد انگلیسی ذخیره می‌شود.",
+  compareAt: "قیمت قبل از تخفیف یا قیمت مرجع. اگر پر شود باید از قیمت فروش بیشتر یا برابر باشد.",
+  cost: "مبلغی که خود فروشگاه برای تهیه محصول پرداخت کرده است؛ فقط برای مدیریت داخلی است و در سایت نمایش داده نمی‌شود.",
+  inventoryManage: "اگر فعال باشد، سیستم تعداد موجودی محصول را دنبال می‌کند.",
+  inventoryQty: "تعداد فعلی محصول در انبار.",
+  stockStatus: "وضعیت قابل نمایش محصول از نظر موجودی.",
+  lowStockThreshold: "وقتی موجودی به این عدد یا کمتر برسد، محصول می‌تواند در لیست هشدار اتمام موجودی قرار بگیرد.",
+  allowBackorder: "اگر فعال باشد، امکان ثبت سفارش حتی وقتی موجودی صفر است وجود دارد.",
+  media: "رسانه‌های محصول از کتابخانه رسانه یا آپلود مستقیم اضافه می‌شوند. برای محصول فعال باید یک رسانه اصلی مشخص شود.",
+  seoTitle: "فعلاً تغییر ساختار سئو انجام نشده؛ این مقدار عنوان پیشنهادی برای موتورهای جستجو است.",
+  seoDescription: "توضیح کوتاه پیشنهادی برای نمایش در موتورهای جستجو.",
+  seoCanonicalUrl: "اگر محصول چند آدرس مشابه دارد، آدرس اصلی را اینجا وارد کن.",
+};
+
 //* 🟢 Form Defaults
 const emptyProduct = () => ({
   title: "",
@@ -35,7 +56,8 @@ const emptyProduct = () => ({
   shortDescription: "",
   overviewHtml: "",
   categoryId: "",
-  tags: "",
+  tags: [],
+  tagInput: "",
   status: "DRAFT",
   visible: false,
   price: "",
@@ -50,27 +72,38 @@ const emptyProduct = () => ({
   seoTitle: "",
   seoDescription: "",
   seoCanonicalUrl: "",
-  images: [],
+  media: [],
 });
 
 //* 🟢 Form Utilities
+const stripNumberSeparators = (value) => String(value || "").replace(/[٬,\s]/g, "");
+
 const toIntOrEmpty = (v) => {
-  if (v === "" || v === undefined || v === null) return "";
-  const n = Number(v);
+  const raw = stripNumberSeparators(v);
+  if (raw === "" || raw === undefined || raw === null) return "";
+  const n = Number(raw);
   if (!Number.isFinite(n)) return "";
   return String(Math.trunc(n));
 };
 
-const slugify = (value) => {
-  const s = String(value || "")
-    .trim()
+const formatNumberInput = (value) => {
+  if (value === "" || value === undefined || value === null) return "";
+  const raw = stripNumberSeparators(value);
+  if (!/^\d+$/.test(raw)) return String(value);
+  return Number(raw).toLocaleString("en-US");
+};
+
+const sanitizeSlugInput = (value) => {
+  return String(value || "")
     .toLowerCase()
     .replace(/\s+/g, "-")
     .replace(/[^a-z0-9-]/g, "")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
-  return s;
+    .replace(/-+/g, "-");
 };
+
+const slugify = (value) => sanitizeSlugInput(value).replace(/^-+|-+$/g, "");
+
+const isValidFinalSlug = (value) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(String(value || ""));
 
 const getCurrencyItems = (payload) => {
   if (Array.isArray(payload)) return payload;
@@ -82,9 +115,26 @@ const getCurrencyItems = (payload) => {
 
 const normalizeCurrencyCode = (value) => String(value || "").trim().toUpperCase();
 
+const currencyPersianLabel = (currency) => {
+  const code = normalizeCurrencyCode(currency?.code || currency);
+  const name = String(currency?.nameFa || "").trim();
+  if (name) return name;
+  const fallback = {
+    TOMAN: "تومان",
+    RIAL: "ریال",
+    DOLLAR: "دلار",
+    EURO: "یورو",
+    IRT: "تومان",
+    IRR: "ریال",
+    USD: "دلار",
+    EUR: "یورو",
+  };
+  return fallback[code] || code || "واحد پول";
+};
+
 const formatCurrencyOption = (currency) => {
   const code = normalizeCurrencyCode(currency?.code);
-  const name = String(currency?.nameFa || "").trim();
+  const name = currencyPersianLabel(currency);
   const symbol = String(currency?.symbol || "").trim();
 
   return [name, code, symbol ? `(${symbol})` : ""].filter(Boolean).join(" - ");
@@ -99,9 +149,184 @@ const hasValue = (value) => {
 };
 
 const validateNonNegativeInteger = (value) => {
-  const n = Number(value);
+  const n = Number(stripNumberSeparators(value));
   return Number.isInteger(n) && n >= 0;
 };
+
+const parseTags = (value) => {
+  const values = Array.isArray(value) ? value : String(value || "").split(/[،,]/);
+  return values
+    .map((item) => String(item || "").trim())
+    .filter(Boolean)
+    .filter((item, index, arr) => arr.indexOf(item) === index);
+};
+
+const getCategoryId = (cat) => String(cat?._id || cat?.id || "");
+
+const getCategoryParentId = (cat) => {
+  const parent = cat?.parentId ?? cat?.parent ?? cat?.parentCategory ?? cat?.parent_id;
+  if (!parent) return "";
+  if (typeof parent === "object") return String(parent?._id || parent?.id || "");
+  return String(parent);
+};
+
+const buildCategoryOptions = (categories) => {
+  const list = Array.isArray(categories) ? categories : [];
+  const byParent = new Map();
+  const byId = new Map();
+
+  for (const cat of list) {
+    const id = getCategoryId(cat);
+    if (!id) continue;
+    byId.set(id, cat);
+    const parentId = getCategoryParentId(cat);
+    if (!byParent.has(parentId)) byParent.set(parentId, []);
+    byParent.get(parentId).push(cat);
+  }
+
+  const sortCats = (arr) =>
+    [...(arr || [])].sort((a, b) => {
+      const sortA = Number.isFinite(Number(a?.sortOrder)) ? Number(a.sortOrder) : 0;
+      const sortB = Number.isFinite(Number(b?.sortOrder)) ? Number(b.sortOrder) : 0;
+      if (sortA !== sortB) return sortA - sortB;
+      return String(a?.name || "").localeCompare(String(b?.name || ""), "fa");
+    });
+
+  const roots = sortCats([
+    ...(byParent.get("") || []),
+    ...list.filter((cat) => {
+      const parentId = getCategoryParentId(cat);
+      return parentId && !byId.has(parentId);
+    }),
+  ]);
+
+  const visited = new Set();
+  const output = [];
+
+  const walk = (cat, depth = 0) => {
+    const id = getCategoryId(cat);
+    if (!id || visited.has(id)) return;
+    visited.add(id);
+    output.push({ ...cat, depth, optionLabel: `${"-".repeat(depth)}${depth ? " " : ""}${cat?.name || "بدون نام"}` });
+    for (const child of sortCats(byParent.get(id))) walk(child, depth + 1);
+  };
+
+  for (const root of roots) walk(root, 0);
+  for (const cat of sortCats(list)) walk(cat, 0);
+
+  return output;
+};
+
+const getMediaType = (media) => {
+  const kind = String(media?.kind || media?.type || media?.mediaType || "").toLowerCase();
+  if (kind.includes("video")) return "video";
+  if (kind.includes("gif")) return "gif";
+  return "image";
+};
+
+const mediaFromImage = (img, idx = 0) => ({
+  type: "image",
+  url: String(img?.url || "").trim(),
+  alt: String(img?.alt || "").trim(),
+  isPrimary: !!img?.isPrimary,
+  order: idx,
+});
+
+const mediaToPayload = (item, idx) => ({
+  type: getMediaType(item),
+  key: item?.key ? String(item.key).trim() : undefined,
+  url: String(item?.url || item?.publicUrl || "").trim() || undefined,
+  posterKey: item?.posterKey ? String(item.posterKey).trim() : undefined,
+  posterUrl: String(item?.posterUrl || item?.poster || "").trim() || undefined,
+  alt: String(item?.alt || "").trim() || undefined,
+  isPrimary: !!item?.isPrimary,
+  order: Number.isInteger(Number(item?.order)) ? Number(item.order) : idx,
+});
+
+//* 🟢 Help Tooltip Label
+function HelpLabel({ children, help }) {
+  if (!help) return children;
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span>{children}</span>
+      <span className="group relative inline-flex h-5 w-5 items-center justify-center rounded-full border border-[color:var(--adm-border)] bg-[var(--adm-surface-2)] text-[11px] font-bold text-[var(--adm-text-muted)]">
+        ؟
+        <span className="pointer-events-none absolute right-1/2 top-7 z-50 hidden w-64 translate-x-1/2 rounded-2xl border border-[color:var(--adm-border)] bg-[var(--adm-surface)] p-3 text-right text-xs font-normal leading-6 text-[var(--adm-text)] shadow-[0_20px_60px_var(--adm-shadow)] group-hover:block">
+          {help}
+        </span>
+      </span>
+    </span>
+  );
+}
+
+function ProductField({ name, label, children, ...props }) {
+  return (
+    <AdminField label={<HelpLabel help={FIELD_HELP[name]}>{label}</HelpLabel>} {...props}>
+      {children}
+    </AdminField>
+  );
+}
+
+//* 🟢 Tag Input
+function TagInput({ value = [], inputValue = "", onChange, onInputChange, placeholder }) {
+  const tags = Array.isArray(value) ? value : [];
+
+  const commit = (raw) => {
+    const parsed = parseTags(raw);
+    if (!parsed.length) return;
+    onChange?.([...tags, ...parsed].filter((item, index, arr) => arr.indexOf(item) === index));
+    onInputChange?.("");
+  };
+
+  const remove = (tag) => onChange?.(tags.filter((item) => item !== tag));
+
+  return (
+    <div className="min-h-10 rounded-xl border border-[color:var(--adm-border)] bg-[var(--adm-surface)] px-2 py-1.5 focus-within:ring-2 focus-within:ring-[color:var(--adm-ring)]">
+      <div className="flex flex-wrap items-center gap-2">
+        {tags.map((tag) => (
+          <span
+            key={tag}
+            className="inline-flex h-8 items-center gap-1 rounded-full border border-[color:var(--adm-border)] bg-[var(--adm-surface-2)] px-2 text-xs font-semibold text-[var(--adm-text)]"
+          >
+            {tag}
+            <button
+              type="button"
+              onClick={() => remove(tag)}
+              className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[var(--adm-error)] transition hover:bg-[var(--adm-error-soft)]"
+              aria-label={`حذف ${tag}`}
+            >
+              ×
+            </button>
+          </span>
+        ))}
+        <input
+          value={inputValue}
+          onChange={(e) => {
+            const next = e.target.value;
+            if (/[،,]$/.test(next)) {
+              commit(next.replace(/[،,]+$/g, ""));
+            } else {
+              onInputChange?.(next);
+            }
+          }}
+          onBlur={() => commit(inputValue)}
+          onKeyDown={(e) => {
+            if (e.key === "Backspace" && !inputValue && tags.length) {
+              e.preventDefault();
+              onChange?.(tags.slice(0, -1));
+            }
+            if (e.key === "Enter") {
+              e.preventDefault();
+              commit(inputValue);
+            }
+          }}
+          placeholder={tags.length ? "" : placeholder}
+          className="h-7 min-w-[160px] flex-1 bg-transparent px-1 text-right text-sm text-[var(--adm-text)] outline-none placeholder:text-[var(--adm-text-muted)]"
+        />
+      </div>
+    </div>
+  );
+}
 
 //* 🟢 Tab Button
 function TabButton({ active, children, ...props }) {
@@ -130,7 +355,6 @@ export default function ProductEditorModal({
   categories = [],
   onSaved,
 }) {
-  //* 🟢 Editor State
   const isEdit = mode === "edit";
   const [activeTab, setActiveTab] = useState("basic");
   const [loading, setLoading] = useState(false);
@@ -139,27 +363,20 @@ export default function ProductEditorModal({
   const [form, setForm] = useState(emptyProduct);
   const [errors, setErrors] = useState({});
 
-  //* 🟢 Currency Catalog State
   const [currencyOptions, setCurrencyOptions] = useState([]);
   const [currencyLoading, setCurrencyLoading] = useState(false);
   const [currencyError, setCurrencyError] = useState("");
 
-
-  //* 🟢 Media State
-  const [imgUrl, setImgUrl] = useState("");
-  const [imgAlt, setImgAlt] = useState("");
-  const [editingImgIndex, setEditingImgIndex] = useState(null);
-  const [uploadingImage, setUploadingImage] = useState(false);
+  const [draftMedia, setDraftMedia] = useState({ type: "image", url: "", alt: "" });
+  const [editingMediaIndex, setEditingMediaIndex] = useState(null);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
 
   const titleText = isEdit ? "ویرایش محصول" : "ایجاد محصول";
   const isActiveProduct = isActiveStatus(form.status);
 
-  const categoriesSorted = useMemo(() => {
-    const list = Array.isArray(categories) ? categories : [];
-    return [...list].sort((a, b) => String(a?.name || "").localeCompare(String(b?.name || ""), "fa"));
-  }, [categories]);
+  const categoryOptions = useMemo(() => buildCategoryOptions(categories), [categories]);
 
   const currenciesSorted = useMemo(() => {
     const unique = new Map();
@@ -167,10 +384,7 @@ export default function ProductEditorModal({
     for (const item of Array.isArray(currencyOptions) ? currencyOptions : []) {
       const code = normalizeCurrencyCode(item?.code);
       if (!code) continue;
-      unique.set(code, {
-        ...item,
-        code,
-      });
+      unique.set(code, { ...item, code });
     }
 
     const selectedCode = normalizeCurrencyCode(form.currency);
@@ -187,11 +401,17 @@ export default function ProductEditorModal({
       const sortA = Number.isFinite(Number(a?.sortOrder)) ? Number(a.sortOrder) : 0;
       const sortB = Number.isFinite(Number(b?.sortOrder)) ? Number(b.sortOrder) : 0;
       if (sortA !== sortB) return sortA - sortB;
-      return String(a?.nameFa || a?.code || "").localeCompare(String(b?.nameFa || b?.code || ""), "fa");
+      return currencyPersianLabel(a).localeCompare(currencyPersianLabel(b), "fa");
     });
   }, [currencyOptions, form.currency]);
 
-  //* 🟢 Currency Catalog Fetch
+  const selectedCurrency = useMemo(
+    () => currenciesSorted.find((item) => normalizeCurrencyCode(item?.code) === normalizeCurrencyCode(form.currency)),
+    [currenciesSorted, form.currency]
+  );
+
+  const selectedCurrencyLabel = currencyPersianLabel(selectedCurrency || form.currency);
+
   useEffect(() => {
     if (!open) return;
 
@@ -203,19 +423,12 @@ export default function ProductEditorModal({
         setCurrencyError("");
 
         const { url, method } = backApis.getCurrencyCatalogs;
-        const res = await apiClient({
-          url,
-          method,
-          params: { isActive: "true" },
-        });
+        const res = await apiClient({ url, method, params: { isActive: "true" } });
 
         if (ignore) return;
 
         const items = getCurrencyItems(res?.data)
-          .map((item) => ({
-            ...item,
-            code: normalizeCurrencyCode(item?.code),
-          }))
+          .map((item) => ({ ...item, code: normalizeCurrencyCode(item?.code) }))
           .filter((item) => item.code && item?.isActive !== false);
 
         setCurrencyOptions(items);
@@ -234,10 +447,8 @@ export default function ProductEditorModal({
     };
   }, [open]);
 
-  //* 🟢 Currency Default Sync
   useEffect(() => {
-    if (!open || isEdit) return;
-    if (!isActiveStatus(form.status)) return;
+    if (!open) return;
     if (form.currency) return;
 
     const firstCurrency = currenciesSorted.find((item) => !item?.isCurrentOnly)?.code;
@@ -245,17 +456,15 @@ export default function ProductEditorModal({
       setForm((prev) => ({ ...prev, currency: firstCurrency }));
       setErrors((prev) => ({ ...prev, currency: undefined }));
     }
-  }, [open, isEdit, form.status, form.currency, currenciesSorted]);
+  }, [open, form.currency, currenciesSorted]);
 
-  //* 🟢 Visibility Sync
   useEffect(() => {
     if (!open) return;
-    if (isActiveStatus(form.status) || form.visible === false) return;
-
-    setForm((prev) => ({ ...prev, visible: false }));
+    if (!isActiveStatus(form.status) && form.visible !== false) {
+      setForm((prev) => ({ ...prev, visible: false }));
+    }
   }, [open, form.status, form.visible]);
 
-  //* 🟢 Product Hydration
   useEffect(() => {
     if (!open) return;
     setActiveTab("basic");
@@ -263,10 +472,9 @@ export default function ProductEditorModal({
 
     if (!isEdit) {
       setForm(emptyProduct());
-      setImgUrl("");
-      setImgAlt("");
-      setEditingImgIndex(null);
-      setUploadingImage(false);
+      setDraftMedia({ type: "image", url: "", alt: "" });
+      setEditingMediaIndex(null);
+      setUploadingMedia(false);
       setUploadProgress(0);
       return;
     }
@@ -280,7 +488,10 @@ export default function ProductEditorModal({
         const res = await apiClient.get(url);
         const p = res?.data?.data || res?.data?.data?.data || res?.data?.data;
 
-        const tagsStr = Array.isArray(p?.tags) ? p.tags.join(", ") : "";
+        const normalizedMedia = Array.isArray(p?.media) && p.media.length
+          ? p.media.map((item, idx) => ({ ...item, order: item?.order ?? idx }))
+          : (Array.isArray(p?.images) ? p.images.map(mediaFromImage) : []);
+
         const invManage = typeof p?.inventory?.manage === "boolean" ? p.inventory.manage : true;
         const invQty = p?.inventory?.qty ?? 0;
 
@@ -291,9 +502,10 @@ export default function ProductEditorModal({
           shortDescription: p?.shortDescription || "",
           overviewHtml: p?.overviewHtml || "",
           categoryId: p?.categoryId?._id || p?.categoryId || "",
-          tags: tagsStr,
+          tags: parseTags(p?.tags || []),
+          tagInput: "",
           status: p?.status || "DRAFT",
-          visible: typeof p?.visible === "boolean" ? p.visible : true,
+          visible: typeof p?.visible === "boolean" ? p.visible : isActiveStatus(p?.status),
           price: p?.price ?? "",
           currency: normalizeCurrencyCode(p?.currency),
           compareAt: p?.compareAt ?? "",
@@ -306,14 +518,12 @@ export default function ProductEditorModal({
           seoTitle: p?.seo?.title || "",
           seoDescription: p?.seo?.description || "",
           seoCanonicalUrl: p?.seo?.canonicalUrl || "",
-          images: Array.isArray(p?.images) ? p.images : [],
+          media: normalizedMedia,
         }));
 
-
-        setImgUrl("");
-        setImgAlt("");
-        setEditingImgIndex(null);
-        setUploadingImage(false);
+        setDraftMedia({ type: "image", url: "", alt: "" });
+        setEditingMediaIndex(null);
+        setUploadingMedia(false);
         setUploadProgress(0);
       } catch (err) {
         console.error(err);
@@ -324,8 +534,6 @@ export default function ProductEditorModal({
     })();
   }, [open, isEdit, productId]);
 
-
-  //* 🟢 Slug Automation
   useEffect(() => {
     if (!open) return;
     if (isEdit) return;
@@ -337,13 +545,20 @@ export default function ProductEditorModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.title]);
 
-  //* 🟢 Form Actions
   const setField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
     setErrors((prev) => ({ ...prev, [key]: undefined }));
   };
 
-  //* 🟢 Form Validation
+  const setStatus = (nextStatus) => {
+    setForm((prev) => ({
+      ...prev,
+      status: nextStatus,
+      visible: isActiveStatus(nextStatus) ? true : false,
+    }));
+    setErrors((prev) => ({ ...prev, status: undefined, visible: undefined }));
+  };
+
   const validate = () => {
     const e = {};
     const isActive = isActiveStatus(form.status);
@@ -352,7 +567,11 @@ export default function ProductEditorModal({
 
     const s = String(form.slug || "").trim().toLowerCase();
     if (isActive && !s) e.slug = "برای فعال‌سازی محصول، اسلاگ الزامی است";
-    else if (s && !/^[a-z0-9-]+$/.test(s)) e.slug = "فقط حروف انگلیسی، ارقام و -";
+    else if (s && !isValidFinalSlug(s)) {
+      if (s.endsWith("-")) e.slug = "اسلاگ نباید با خط تیره تمام شود";
+      else if (s.startsWith("-")) e.slug = "اسلاگ نباید با خط تیره شروع شود";
+      else e.slug = "اسلاگ فقط می‌تواند شامل حروف انگلیسی، عدد و خط تیره بین کلمات باشد";
+    }
 
     if (isActive && !String(form.shortDescription).trim()) {
       e.shortDescription = "برای فعال‌سازی محصول، توضیح کوتاه الزامی است";
@@ -363,48 +582,47 @@ export default function ProductEditorModal({
     }
 
     if (isActive && !hasValue(form.price)) {
-      e.price = "برای فعال‌سازی محصول، قیمت الزامی است";
+      e.price = "برای فعال‌سازی محصول، قیمت فروش الزامی است";
     } else if (hasValue(form.price) && !validateNonNegativeInteger(form.price)) {
-      e.price = "قیمت باید عدد صحیح و >= 0 باشد";
+      e.price = "قیمت فروش باید عدد صحیح و بزرگ‌تر یا مساوی صفر باشد";
     }
 
-    const selectedCurrency = normalizeCurrencyCode(form.currency);
-    if (isActive && !selectedCurrency) {
+    const selectedCurrencyCode = normalizeCurrencyCode(form.currency);
+    if (isActive && !selectedCurrencyCode) {
       e.currency = "برای فعال‌سازی محصول، واحد پول الزامی است";
-    } else if (selectedCurrency && !currenciesSorted.some((item) => normalizeCurrencyCode(item?.code) === selectedCurrency && !item?.isCurrentOnly)) {
+    } else if (selectedCurrencyCode && !currenciesSorted.some((item) => normalizeCurrencyCode(item?.code) === selectedCurrencyCode && !item?.isCurrentOnly)) {
       e.currency = "واحد پول انتخاب‌شده در کاتالوگ فعال نیست";
     }
 
-    const images = Array.isArray(form.images) ? form.images : [];
-    if (isActive && !images.length) {
-      e.images = "برای فعال‌سازی محصول، حداقل یک تصویر لازم است";
+    const media = Array.isArray(form.media) ? form.media : [];
+    if (isActive && !media.length) {
+      e.media = "برای فعال‌سازی محصول، حداقل یک رسانه لازم است";
     }
 
-    if (images.length) {
-      const primaryCount = images.filter((i) => i?.isPrimary).length;
-      if (primaryCount !== 1) e.images = "باید دقیقاً یک تصویر اصلی داشته باشید";
-      for (let idx = 0; idx < images.length; idx++) {
-        const it = images[idx];
-        if (!String(it?.url || "").trim() || !String(it?.alt || "").trim()) {
-          e.images = "برای هر تصویر url و alt الزامی است";
+    if (media.length) {
+      const primaryCount = media.filter((i) => i?.isPrimary).length;
+      if (primaryCount !== 1) e.media = "باید دقیقاً یک رسانه اصلی داشته باشید";
+      for (let idx = 0; idx < media.length; idx++) {
+        const it = media[idx];
+        if (!String(it?.url || it?.key || "").trim()) {
+          e.media = "برای هر رسانه، آدرس یا key الزامی است";
+          break;
+        }
+        if ((getMediaType(it) === "image" || getMediaType(it) === "gif") && !String(it?.alt || "").trim()) {
+          e.media = "برای هر تصویر، متن جایگزین الزامی است";
           break;
         }
       }
     }
 
-    const optionalInts = [
-      ["compareAt", "compareAt"],
-      ["cost", "cost"],
-      ["inventoryQty", "inventoryQty"],
-      ["lowStockThreshold", "lowStockThreshold"],
-    ];
-
-    for (const [key] of optionalInts) {
+    for (const key of ["compareAt", "cost", "inventoryQty", "lowStockThreshold"]) {
       const v = form[key];
       if (!hasValue(v)) continue;
-      if (!validateNonNegativeInteger(v)) {
-        e[key] = "باید عدد صحیح و >= 0 باشد";
-      }
+      if (!validateNonNegativeInteger(v)) e[key] = "باید عدد صحیح و بزرگ‌تر یا مساوی صفر باشد";
+    }
+
+    if (hasValue(form.compareAt) && hasValue(form.price) && Number(form.compareAt) < Number(form.price)) {
+      e.compareAt = "قیمت قبل از تخفیف باید از قیمت فروش بیشتر یا برابر باشد";
     }
 
     setErrors(e);
@@ -413,24 +631,18 @@ export default function ProductEditorModal({
 
   const buildPayload = () => {
     const isActive = isActiveStatus(form.status);
-    const tagsArr = String(form.tags || "")
-      .split(",")
-      .map((t) => t.trim())
-      .filter(Boolean);
+    const mediaPayload = (Array.isArray(form.media) ? form.media : []).map(mediaToPayload).filter((item) => item.url || item.key);
 
     const payload = {
       status: form.status,
       visible: isActive ? !!form.visible : false,
-      tags: tagsArr,
+      tags: parseTags([...form.tags, form.tagInput]),
       overviewHtml: String(form.overviewHtml || ""),
-      images: (Array.isArray(form.images) ? form.images : []).map((i) => ({
-        url: String(i.url).trim(),
-        alt: String(i.alt).trim(),
-        isPrimary: !!i.isPrimary,
-      })),
+      media: mediaPayload,
+      images: [],
       inventory: {
         manage: !!form.inventoryManage,
-        qty: hasValue(form.inventoryQty) ? Number(form.inventoryQty) : 0,
+        qty: hasValue(form.inventoryQty) ? Number(stripNumberSeparators(form.inventoryQty)) : 0,
       },
       stockStatus: form.stockStatus,
       allowBackorder: !!form.allowBackorder,
@@ -446,11 +658,11 @@ export default function ProductEditorModal({
     if (isActive || slug) payload.slug = slug;
     if (isActive || shortDescription) payload.shortDescription = shortDescription;
     if (isActive || categoryId) payload.categoryId = categoryId;
-    if (hasValue(form.price)) payload.price = Number(form.price);
+    if (hasValue(form.price)) payload.price = Number(stripNumberSeparators(form.price));
     if (currency) payload.currency = currency;
-    if (hasValue(form.compareAt)) payload.compareAt = Number(form.compareAt);
-    if (hasValue(form.cost)) payload.cost = Number(form.cost);
-    if (hasValue(form.lowStockThreshold)) payload.lowStockThreshold = Number(form.lowStockThreshold);
+    if (hasValue(form.compareAt)) payload.compareAt = Number(stripNumberSeparators(form.compareAt));
+    if (hasValue(form.cost)) payload.cost = Number(stripNumberSeparators(form.cost));
+    if (hasValue(form.lowStockThreshold)) payload.lowStockThreshold = Number(stripNumberSeparators(form.lowStockThreshold));
 
     const seo = {
       title: String(form.seoTitle || "").trim(),
@@ -470,7 +682,6 @@ export default function ProductEditorModal({
 
     try {
       setLoading(true);
-
       const payload = buildPayload();
 
       if (isEdit) {
@@ -494,142 +705,153 @@ export default function ProductEditorModal({
     }
   };
 
-
-  const handleImageFileUpload = async (event) => {
+  const handleMediaFileUpload = async (event, kind = "image") => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
 
-    if (!file.type?.startsWith("image/")) {
+    const isVideo = kind === "video";
+    if (isVideo && !file.type?.startsWith("video/")) {
+      toast.error("فقط فایل ویدئو مجاز است");
+      return;
+    }
+    if (!isVideo && !file.type?.startsWith("image/")) {
       toast.error("فقط فایل تصویر مجاز است");
       return;
     }
 
     try {
-      setUploadingImage(true);
+      setUploadingMedia(true);
       setUploadProgress(0);
 
+      const nameWithoutExt = file.name.replace(/\.[^.]+$/, "");
       const media = await uploadAdminMedia({
         file,
         usage: ["products"],
-        title: form.title || file.name.replace(/\.[^.]+$/, ""),
-        alt: imgAlt || form.title || file.name.replace(/\.[^.]+$/, ""),
+        title: form.title || nameWithoutExt,
+        alt: draftMedia.alt || form.title || nameWithoutExt,
+        kind: isVideo ? "video" : "image",
         onProgress: setUploadProgress,
       });
 
-      const publicUrl = media?.publicUrl;
+      const publicUrl = media?.publicUrl || media?.url;
       if (!publicUrl) throw new Error("آدرس عمومی فایل دریافت نشد");
 
-      setImgUrl(publicUrl);
-      setImgAlt((prev) => prev || form.title || media?.alt || media?.title || file.name.replace(/\.[^.]+$/, ""));
-      toast.success("تصویر در کتابخانه رسانه آپلود شد؛ حالا می‌توانید آن را به گالری اضافه کنید");
+      setDraftMedia({
+        type: isVideo ? "video" : "image",
+        key: media?.key,
+        url: publicUrl,
+        alt: draftMedia.alt || form.title || media?.alt || media?.title || nameWithoutExt,
+      });
+      toast.success("رسانه در کتابخانه آپلود شد؛ حالا می‌توانید آن را به گالری اضافه کنید");
     } catch (err) {
       console.error(err);
-      toast.error(err?.response?.data?.message || err?.message || "آپلود تصویر ناموفق بود");
+      toast.error(err?.response?.data?.message || err?.message || "آپلود رسانه ناموفق بود");
     } finally {
-      setUploadingImage(false);
+      setUploadingMedia(false);
     }
   };
 
   const handlePickMedia = (media) => {
     const url = String(media?.url || media?.publicUrl || "").trim();
-    if (!url) return;
-    setImgUrl(url);
-    setImgAlt((prev) => prev || media?.alt || media?.title || media?.originalName || form.title || "تصویر محصول");
-    toast.success("تصویر از کتابخانه رسانه انتخاب شد");
+    const key = media?.key ? String(media.key).trim() : undefined;
+    if (!url && !key) return;
+    setDraftMedia({
+      type: getMediaType(media),
+      key,
+      url,
+      alt: media?.alt || media?.title || media?.originalName || form.title || "رسانه محصول",
+    });
+    toast.success("رسانه از کتابخانه انتخاب شد");
   };
 
+  const addOrUpdateMedia = () => {
+    const url = String(draftMedia.url || "").trim();
+    const key = String(draftMedia.key || "").trim();
+    const alt = String(draftMedia.alt || "").trim();
+    const type = getMediaType(draftMedia);
 
-  const addOrUpdateImage = () => {
-    const url = String(imgUrl || "").trim();
-    const alt = String(imgAlt || "").trim();
-
-    if (!url || !alt) {
-      toast.error("url و alt تصویر الزامی است");
+    if (!url && !key) {
+      toast.error("آدرس یا key رسانه الزامی است");
+      return;
+    }
+    if ((type === "image" || type === "gif") && !alt) {
+      toast.error("متن جایگزین تصویر الزامی است");
       return;
     }
 
     setForm((prev) => {
-      const next = { ...prev };
-      const imgs = Array.isArray(next.images) ? [...next.images] : [];
+      const media = Array.isArray(prev.media) ? [...prev.media] : [];
+      const nextItem = {
+        ...draftMedia,
+        type,
+        url,
+        key: key || undefined,
+        alt,
+        order: editingMediaIndex !== null ? (media[editingMediaIndex]?.order ?? editingMediaIndex) : media.length,
+      };
 
-      if (editingImgIndex !== null && editingImgIndex >= 0) {
-        imgs[editingImgIndex] = { ...imgs[editingImgIndex], url, alt };
+      if (editingMediaIndex !== null && editingMediaIndex >= 0) {
+        media[editingMediaIndex] = { ...media[editingMediaIndex], ...nextItem };
       } else {
-        const willBePrimary = imgs.length === 0;
-        imgs.push({ url, alt, isPrimary: willBePrimary });
+        media.push({ ...nextItem, isPrimary: media.length === 0 });
       }
 
-
-      const primaryCount = imgs.filter((i) => i.isPrimary).length;
-      if (primaryCount === 0 && imgs.length) imgs[0].isPrimary = true;
+      const primaryCount = media.filter((item) => item.isPrimary).length;
+      if (primaryCount === 0 && media.length) media[0].isPrimary = true;
       if (primaryCount > 1) {
         let seen = false;
-        for (const i of imgs) {
-          if (i.isPrimary && !seen) {
-            seen = true;
-          } else {
-            i.isPrimary = false;
-          }
+        for (const item of media) {
+          if (item.isPrimary && !seen) seen = true;
+          else item.isPrimary = false;
         }
       }
 
-      next.images = imgs;
-      return next;
+      return { ...prev, media: media.map((item, index) => ({ ...item, order: index })) };
     });
 
-    setImgUrl("");
-    setImgAlt("");
-    setEditingImgIndex(null);
-    setErrors((prev) => ({ ...prev, images: undefined }));
+    setDraftMedia({ type: "image", url: "", alt: "" });
+    setEditingMediaIndex(null);
+    setErrors((prev) => ({ ...prev, media: undefined }));
   };
 
-  const startEditImage = (idx) => {
-    const img = form.images?.[idx];
-    if (!img) return;
-    setEditingImgIndex(idx);
-    setImgUrl(img.url || "");
-    setImgAlt(img.alt || "");
+  const startEditMedia = (idx) => {
+    const item = form.media?.[idx];
+    if (!item) return;
+    setEditingMediaIndex(idx);
+    setDraftMedia({ ...item, type: getMediaType(item), url: item.url || "", alt: item.alt || "" });
   };
 
-  const cancelEditImage = () => {
-    setEditingImgIndex(null);
-    setImgUrl("");
-    setImgAlt("");
+  const cancelEditMedia = () => {
+    setEditingMediaIndex(null);
+    setDraftMedia({ type: "image", url: "", alt: "" });
   };
 
-  const setPrimary = (idx) => {
+  const setPrimaryMedia = (idx) => {
     setForm((prev) => ({
       ...prev,
-      images: prev.images.map((img, i) => ({
-        ...img,
-        isPrimary: i === idx,
-      })),
+      media: prev.media.map((item, i) => ({ ...item, isPrimary: i === idx })),
     }));
-    setErrors((prev) => ({ ...prev, images: undefined }));
+    setErrors((prev) => ({ ...prev, media: undefined }));
   };
 
-  const removeImage = (idx) => {
+  const removeMedia = (idx) => {
     setForm((prev) => {
-      const imgs = prev.images.filter((_, i) => i !== idx);
-      if (imgs.length && imgs.filter((i) => i.isPrimary).length !== 1) {
-        imgs.forEach((i) => (i.isPrimary = false));
-        imgs[0].isPrimary = true;
+      const media = prev.media.filter((_, i) => i !== idx);
+      if (media.length && media.filter((item) => item.isPrimary).length !== 1) {
+        media.forEach((item) => (item.isPrimary = false));
+        media[0].isPrimary = true;
       }
-      return { ...prev, images: imgs };
+      return { ...prev, media: media.map((item, index) => ({ ...item, order: index })) };
     });
-    setErrors((prev) => ({ ...prev, images: undefined }));
+    setErrors((prev) => ({ ...prev, media: undefined }));
   };
 
   const tabsHeader = (
     <div className="-mx-5 px-5 pb-4 border-b border-[color:var(--adm-border)]">
       <div className="flex items-center gap-2 overflow-x-auto">
         {TABS.map((t) => (
-          <TabButton
-            key={t.id}
-            active={activeTab === t.id}
-            onClick={() => setActiveTab(t.id)}
-          >
+          <TabButton key={t.id} active={activeTab === t.id} onClick={() => setActiveTab(t.id)}>
             {t.label}
           </TabButton>
         ))}
@@ -661,11 +883,7 @@ export default function ProductEditorModal({
       onClose={onClose}
       size="xl"
       title={titleText}
-      description={
-        isEdit
-          ? "اطلاعات محصول را ویرایش کنید."
-          : "یک محصول جدید ایجاد کنید."
-      }
+      description={isEdit ? "اطلاعات محصول را ویرایش کنید." : "یک محصول جدید ایجاد کنید."}
       footer={footer}
     >
       {tabsHeader}
@@ -690,116 +908,80 @@ export default function ProductEditorModal({
 
           {activeTab === "basic" ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <AdminField label="عنوان" required={isActiveProduct} error={errors.title} className="md:col-span-2">
+              <ProductField name="title" label="نام محصول" required={isActiveProduct} error={errors.title}>
                 <AdminInput
                   value={form.title}
                   onChange={(e) => setField("title", e.target.value)}
                   placeholder="مثلاً: گوشی سامسونگ A55"
                 />
-              </AdminField>
+              </ProductField>
 
-              <AdminField label="اسلاگ" required={isActiveProduct} hint="فقط a-z 0-9 و -" error={errors.slug}>
+              <ProductField name="slug" label="اسلاگ" required={isActiveProduct} error={errors.slug}>
                 <AdminInput
                   value={form.slug}
-                  onChange={(e) => setField("slug", slugify(e.target.value))}
+                  onChange={(e) => setField("slug", sanitizeSlugInput(e.target.value))}
                   placeholder="مثلاً: samsung-a55"
+                  dir="ltr"
+                  className="text-left"
                 />
-              </AdminField>
+              </ProductField>
 
-              <AdminField label="دسته‌بندی" required={isActiveProduct} error={errors.categoryId}>
-                <AdminSelect
-                  value={form.categoryId}
-                  onChange={(e) => setField("categoryId", e.target.value)}
-                >
+              <ProductField name="categoryId" label="دسته‌بندی" required={isActiveProduct} error={errors.categoryId}>
+                <AdminSelect value={form.categoryId} onChange={(e) => setField("categoryId", e.target.value)}>
                   <option value="">انتخاب کنید…</option>
-                  {categoriesSorted.map((c) => (
-                    <option key={c._id} value={c._id}>
-                      {c.name}
+                  {categoryOptions.map((c) => (
+                    <option key={getCategoryId(c)} value={getCategoryId(c)}>
+                      {c.optionLabel}
                     </option>
                   ))}
                 </AdminSelect>
-              </AdminField>
+              </ProductField>
 
-              <AdminField label="وضعیت">
-                <AdminSelect
-                  value={form.status}
-                  onChange={(e) => {
-                    const nextStatus = e.target.value;
-                    setForm((prev) => ({
-                      ...prev,
-                      status: nextStatus,
-                      visible: isActiveStatus(nextStatus) ? prev.visible : false,
-                    }));
-                    setErrors((prev) => ({
-                      ...prev,
-                      status: undefined,
-                      visible: undefined,
-                    }));
-                  }}
-                >
+              <ProductField name="status" label="وضعیت">
+                <AdminSelect value={form.status} onChange={(e) => setStatus(e.target.value)}>
                   <option value="DRAFT">پیش‌نویس</option>
                   <option value="ACTIVE">فعال</option>
                   <option value="ARCHIVED">آرشیو</option>
                 </AdminSelect>
-              </AdminField>
+              </ProductField>
 
-              <AdminField
-                label="نمایش در سایت"
-                hint={isActiveProduct ? "فقط محصول فعال می‌تواند در سایت نمایش داده شود" : "برای پیش‌نویس و آرشیو، بک‌اند همیشه محصول را مخفی ذخیره می‌کند"}
-              >
+              <ProductField name="visible" label="نمایش در سایت">
                 <AdminSelect
                   value={isActiveProduct && form.visible ? "true" : "false"}
                   disabled={!isActiveProduct}
                   onChange={(e) => setField("visible", e.target.value === "true")}
                 >
-                  <option value="true">نمایش داده شود</option>
+                  <option value="true">فعال</option>
                   <option value="false">مخفی</option>
                 </AdminSelect>
-              </AdminField>
+              </ProductField>
 
-              <AdminField label="توضیح کوتاه" required={isActiveProduct} error={errors.shortDescription} className="md:col-span-2">
-                <AdminTextarea
-                  value={form.shortDescription}
-                  onChange={(e) => setField("shortDescription", e.target.value)}
-                  placeholder="یک توضیح کوتاه تا 160 کاراکتر"
-                />
-              </AdminField>
-
-              <AdminField label="توضیحات کامل" hint="(اختیاری)" className="md:col-span-2">
-                <AdminTextarea
-                  value={form.overviewHtml}
-                  onChange={(e) => setField("overviewHtml", e.target.value)}
-                  placeholder="توضیحات بیشتر…"
-                />
-              </AdminField>
-
-              <AdminField label="تگ‌ها" hint="با کاما جدا کنید" className="md:col-span-2">
-                <AdminInput
+              <ProductField name="tags" label="تگ‌ها" className="md:col-span-2">
+                <TagInput
                   value={form.tags}
-                  onChange={(e) => setField("tags", e.target.value)}
-                  placeholder="مثلاً: گوشی, سامسونگ, 5g"
+                  inputValue={form.tagInput}
+                  onChange={(tags) => setField("tags", tags)}
+                  onInputChange={(value) => setField("tagInput", value)}
+                  placeholder="مثلاً: گوشی، سامسونگ، 5g"
                 />
-              </AdminField>
+              </ProductField>
             </div>
           ) : null}
 
           {activeTab === "pricing" ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <AdminField label="قیمت" required={isActiveProduct} error={errors.price}>
+              <ProductField name="price" label={`قیمت فروش (${selectedCurrencyLabel})`} required={isActiveProduct} error={errors.price}>
                 <AdminInput
                   inputMode="numeric"
-                  value={form.price}
+                  value={formatNumberInput(form.price)}
                   onChange={(e) => setField("price", toIntOrEmpty(e.target.value))}
-                  placeholder="مثلاً: 120000"
+                  placeholder="مثلاً: 12,000,000"
+                  dir="ltr"
+                  className="text-left"
                 />
-              </AdminField>
+              </ProductField>
 
-              <AdminField
-                label="واحد پول"
-                required={isActiveProduct}
-                hint={currencyLoading ? "در حال دریافت از کاتالوگ…" : "از کاتالوگ واحد پول"}
-                error={errors.currency || currencyError}
-              >
+              <ProductField name="currency" label="واحد پول" required={isActiveProduct} error={errors.currency || currencyError}>
                 <AdminSelect
                   value={form.currency}
                   disabled={currencyLoading || (!currenciesSorted.length && !form.currency)}
@@ -807,94 +989,88 @@ export default function ProductEditorModal({
                 >
                   <option value="">انتخاب واحد پول…</option>
                   {currenciesSorted.map((currency) => (
-                    <option
-                      key={currency.code}
-                      value={currency.code}
-                      disabled={!!currency?.isCurrentOnly}
-                    >
+                    <option key={currency.code} value={currency.code} disabled={!!currency?.isCurrentOnly}>
                       {formatCurrencyOption(currency)}
                       {currency?.isCurrentOnly ? " - غیرفعال یا حذف‌شده از کاتالوگ" : ""}
                     </option>
                   ))}
                 </AdminSelect>
-
                 {!currencyLoading && !currencyError && !currenciesSorted.length ? (
                   <p className="text-xs text-[var(--adm-warning)]">
-                    هیچ واحد پول فعالی در کاتالوگ پیدا نشد. ابتدا از بخش پیکربندی محصول، واحد پول فعال تعریف کنید.
+                    هیچ واحد پول فعالی در کاتالوگ پیدا نشد. واحدهای پیش‌فرض باید از backend seed شوند.
                   </p>
                 ) : null}
-              </AdminField>
+              </ProductField>
 
-              <AdminField label="قیمت قبل" hint="(اختیاری)" error={errors.compareAt}>
+              <ProductField name="compareAt" label={`قیمت قبل از تخفیف (${selectedCurrencyLabel})`} error={errors.compareAt}>
                 <AdminInput
                   inputMode="numeric"
-                  value={form.compareAt}
+                  value={formatNumberInput(form.compareAt)}
                   onChange={(e) => setField("compareAt", toIntOrEmpty(e.target.value))}
-                  placeholder="مثلاً: 150000"
+                  placeholder="مثلاً: 15,000,000"
+                  dir="ltr"
+                  className="text-left"
                 />
-              </AdminField>
+              </ProductField>
 
-              <AdminField label="هزینه" hint="(اختیاری)" error={errors.cost}>
+              <ProductField name="cost" label={`قیمت خریداری‌شده (${selectedCurrencyLabel})`} error={errors.cost}>
                 <AdminInput
                   inputMode="numeric"
-                  value={form.cost}
+                  value={formatNumberInput(form.cost)}
                   onChange={(e) => setField("cost", toIntOrEmpty(e.target.value))}
-                  placeholder="مثلاً: 90000"
+                  placeholder="مثلاً: 9,000,000"
+                  dir="ltr"
+                  className="text-left"
                 />
-              </AdminField>
+              </ProductField>
             </div>
           ) : null}
 
           {activeTab === "inventory" ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <AdminField label="مدیریت موجودی">
-                <AdminSelect
-                  value={form.inventoryManage ? "true" : "false"}
-                  onChange={(e) => setField("inventoryManage", e.target.value === "true")}
-                >
+              <ProductField name="inventoryManage" label="پیگیری موجودی">
+                <AdminSelect value={form.inventoryManage ? "true" : "false"} onChange={(e) => setField("inventoryManage", e.target.value === "true")}>
                   <option value="true">فعال</option>
                   <option value="false">غیرفعال</option>
                 </AdminSelect>
-              </AdminField>
+              </ProductField>
 
-              <AdminField label="موجودی" error={errors.inventoryQty}>
+              <ProductField name="inventoryQty" label="تعداد موجودی" error={errors.inventoryQty}>
                 <AdminInput
                   inputMode="numeric"
-                  value={form.inventoryQty}
+                  value={formatNumberInput(form.inventoryQty)}
                   onChange={(e) => setField("inventoryQty", toIntOrEmpty(e.target.value))}
                   placeholder="مثلاً: 10"
+                  dir="ltr"
+                  className="text-left"
                 />
-              </AdminField>
+              </ProductField>
 
-              <AdminField label="وضعیت انبار">
-                <AdminSelect
-                  value={form.stockStatus}
-                  onChange={(e) => setField("stockStatus", e.target.value)}
-                >
+              <ProductField name="stockStatus" label="وضعیت انبار">
+                <AdminSelect value={form.stockStatus} onChange={(e) => setField("stockStatus", e.target.value)}>
                   <option value="IN_STOCK">موجود</option>
                   <option value="OUT_OF_STOCK">ناموجود</option>
                   <option value="PREORDER">پیش‌فروش</option>
                 </AdminSelect>
-              </AdminField>
+              </ProductField>
 
-              <AdminField label="حداقل موجودی" hint="(اختیاری)" error={errors.lowStockThreshold}>
+              <ProductField name="lowStockThreshold" label="اخطار اتمام موجودی" error={errors.lowStockThreshold}>
                 <AdminInput
                   inputMode="numeric"
-                  value={form.lowStockThreshold}
+                  value={formatNumberInput(form.lowStockThreshold)}
                   onChange={(e) => setField("lowStockThreshold", toIntOrEmpty(e.target.value))}
                   placeholder="مثلاً: 3"
+                  dir="ltr"
+                  className="text-left"
                 />
-              </AdminField>
+              </ProductField>
 
-              <AdminField label="ثبت سفارش در ناموجودی">
-                <AdminSelect
-                  value={form.allowBackorder ? "true" : "false"}
-                  onChange={(e) => setField("allowBackorder", e.target.value === "true")}
-                >
+              <ProductField name="allowBackorder" label="ثبت سفارش در ناموجودی">
+                <AdminSelect value={form.allowBackorder ? "true" : "false"} onChange={(e) => setField("allowBackorder", e.target.value === "true")}>
                   <option value="false">خیر</option>
                   <option value="true">بله</option>
                 </AdminSelect>
-              </AdminField>
+              </ProductField>
             </div>
           ) : null}
 
@@ -902,55 +1078,41 @@ export default function ProductEditorModal({
             <>
               {!isActiveProduct ? (
                 <div className="mb-4 rounded-2xl border border-[color:var(--adm-border)] bg-[var(--adm-surface-2)] px-4 py-3 text-xs leading-6 text-[var(--adm-text-muted)]">
-                  تصویر برای پیش‌نویس اختیاری است؛ اما برای فعال‌سازی محصول باید حداقل یک تصویر و دقیقاً یک تصویر اصلی داشته باشید.
+                  رسانه برای پیش‌نویس اختیاری است؛ اما برای فعال‌سازی محصول باید حداقل یک رسانه و دقیقاً یک رسانه اصلی داشته باشید.
                 </div>
               ) : null}
               <ProductMediaEditor
-              images={form.images}
-              imgUrl={imgUrl}
-              imgAlt={imgAlt}
-              editingImgIndex={editingImgIndex}
-              uploadingImage={uploadingImage}
-              uploadProgress={uploadProgress}
-              error={errors.images}
-              onUploadFile={handleImageFileUpload}
-              onPickFromLibrary={() => setMediaPickerOpen(true)}
-              onChangeUrl={setImgUrl}
-              onChangeAlt={setImgAlt}
-              onCancelEdit={cancelEditImage}
-              onAddOrUpdate={addOrUpdateImage}
-              onSetPrimary={setPrimary}
-              onStartEdit={startEditImage}
-              onRemove={removeImage}
-            />
+                media={form.media}
+                draftMedia={draftMedia}
+                editingMediaIndex={editingMediaIndex}
+                uploadingMedia={uploadingMedia}
+                uploadProgress={uploadProgress}
+                error={errors.media}
+                onUploadFile={handleMediaFileUpload}
+                onPickFromLibrary={() => setMediaPickerOpen(true)}
+                onChangeDraft={(next) => setDraftMedia((prev) => ({ ...prev, ...next }))}
+                onCancelEdit={cancelEditMedia}
+                onAddOrUpdate={addOrUpdateMedia}
+                onSetPrimary={setPrimaryMedia}
+                onStartEdit={startEditMedia}
+                onRemove={removeMedia}
+              />
             </>
           ) : null}
 
           {activeTab === "seo" ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <AdminField label="SEO Title" hint="(اختیاری)" className="md:col-span-2">
-                <AdminInput
-                  value={form.seoTitle}
-                  onChange={(e) => setField("seoTitle", e.target.value)}
-                  placeholder="عنوان سئو"
-                />
-              </AdminField>
+              <ProductField name="seoTitle" label="SEO Title" className="md:col-span-2">
+                <AdminInput value={form.seoTitle} onChange={(e) => setField("seoTitle", e.target.value)} placeholder="عنوان سئو" />
+              </ProductField>
 
-              <AdminField label="SEO Description" hint="(اختیاری)" className="md:col-span-2">
-                <AdminTextarea
-                  value={form.seoDescription}
-                  onChange={(e) => setField("seoDescription", e.target.value)}
-                  placeholder="توضیحات سئو"
-                />
-              </AdminField>
+              <ProductField name="seoDescription" label="SEO Description" className="md:col-span-2">
+                <AdminTextarea value={form.seoDescription} onChange={(e) => setField("seoDescription", e.target.value)} placeholder="توضیحات سئو" />
+              </ProductField>
 
-              <AdminField label="Canonical URL" hint="(اختیاری)" className="md:col-span-2">
-                <AdminInput
-                  value={form.seoCanonicalUrl}
-                  onChange={(e) => setField("seoCanonicalUrl", e.target.value)}
-                  placeholder="https://..."
-                />
-              </AdminField>
+              <ProductField name="seoCanonicalUrl" label="Canonical URL" className="md:col-span-2">
+                <AdminInput value={form.seoCanonicalUrl} onChange={(e) => setField("seoCanonicalUrl", e.target.value)} placeholder="https://..." />
+              </ProductField>
             </div>
           ) : null}
         </div>
@@ -960,8 +1122,9 @@ export default function ProductEditorModal({
         open={mediaPickerOpen}
         onClose={() => setMediaPickerOpen(false)}
         usage="products"
-        title="انتخاب تصویر محصول"
-        description="از تصاویر موجود در کتابخانه رسانه برای گالری محصول استفاده کن."
+        kind=""
+        title="انتخاب رسانه محصول"
+        description="از تصاویر و ویدئوهای موجود در کتابخانه رسانه برای گالری محصول استفاده کن."
         onSelect={handlePickMedia}
       />
     </AdminModal>

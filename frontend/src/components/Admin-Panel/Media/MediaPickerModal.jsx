@@ -20,6 +20,7 @@ export default function MediaPickerModal({
   usage = "other",
   title = "انتخاب از رسانه‌ها",
   description = "یک تصویر از کتابخانه رسانه انتخاب کنید.",
+  kind = "image",
 }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -41,7 +42,7 @@ export default function MediaPickerModal({
         params: {
           page: nextPage,
           limit: 24,
-          kind: "image",
+          ...(kind ? { kind } : {}),
           usage: usageFilter || undefined,
           q: q.trim() || undefined,
         },
@@ -95,7 +96,7 @@ export default function MediaPickerModal({
           </p>
           <div className="flex items-center gap-2">
             <AdminButton variant="secondary" onClick={onClose}>انصراف</AdminButton>
-            <AdminButton onClick={handleSubmit} disabled={!selected}>انتخاب تصویر</AdminButton>
+            <AdminButton onClick={handleSubmit} disabled={!selected}>انتخاب رسانه</AdminButton>
           </div>
         </div>
       }
@@ -108,7 +109,7 @@ export default function MediaPickerModal({
               <AdminInput
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="نام، alt یا tag تصویر"
+                placeholder="نام، alt یا tag رسانه"
                 className="pr-9"
               />
             </div>
