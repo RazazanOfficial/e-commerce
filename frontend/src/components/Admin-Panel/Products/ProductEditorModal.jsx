@@ -16,6 +16,7 @@ import backApis from "@/common";
 import { cn } from "@/lib/utils";
 import ProductMediaEditor from "./ProductMediaEditor";
 import MediaPickerModal from "@/components/Admin-Panel/Media/MediaPickerModal";
+import FieldHelpLabel from "@/components/Admin-Panel/Shared/FieldHelpLabel";
 import { uploadAdminMedia } from "@/lib/adminMedia";
 
 //* 🟢 Editor Constants
@@ -24,29 +25,34 @@ const TABS = [
   { id: "pricing", label: "قیمت‌گذاری" },
   { id: "inventory", label: "موجودی" },
   { id: "media", label: "رسانه" },
-  { id: "seo", label: "سئو" },
+  { id: "seo", label: "نمایش در گوگل" },
 ];
 
 const FIELD_HELP = {
   title: "نام اصلی محصول که در پنل و صفحه محصول نمایش داده می‌شود.",
-  slug: "آدرس یکتای محصول در سایت. فقط حروف انگلیسی، عدد و خط تیره مجاز است؛ خط تیره هنگام تایپ آزاد است اما نباید اول یا آخر مقدار نهایی باشد.",
-  categoryId: "دسته‌ای که محصول داخل آن قرار می‌گیرد. زیردسته‌ها با خط تیره در ابتدای نام مشخص شده‌اند.",
+  slug: "آدرس یکتای محصول در سایت. فقط حروف انگلیسی، عدد و خط تیره مجاز است.",
+  categoryId: "دسته بندی که میخواهید محصول در آن قرار بگیرد.",
   status: "پیش‌نویس برای ذخیره ناقص، فعال برای نمایش در سایت، و آرشیو برای خارج کردن محصول از چرخه فروش استفاده می‌شود.",
-  visible: "وقتی محصول فعال باشد، این گزینه تعیین می‌کند در سایت دیده شود یا نه. برای پیش‌نویس و آرشیو همیشه غیرفعال است.",
-  tags: "تگ‌ها برای پیدا کردن، گروه‌بندی و فیلتر مدیریتی محصول استفاده می‌شوند. با ویرگول فارسی یا انگلیسی جدا کن.",
-  price: "قیمتی که مشتری در سایت برای این محصول می‌بیند.",
-  currency: "واحد پول از کاتالوگ واحدهای پول خوانده می‌شود و در دیتابیس به‌صورت کد انگلیسی ذخیره می‌شود.",
-  compareAt: "قیمت قبل از تخفیف یا قیمت مرجع. اگر پر شود باید از قیمت فروش بیشتر یا برابر باشد.",
-  cost: "مبلغی که خود فروشگاه برای تهیه محصول پرداخت کرده است؛ فقط برای مدیریت داخلی است و در سایت نمایش داده نمی‌شود.",
+  visible: "اگر روی حالت فعال باشد محصول در سایت نمایش داده خواهد شد در غیر این صورت نمایش داده نخواهد شد.",
+  tags: "تگ‌ها برای مدیریت و سرچ بهتر محصول استفاده میشود. از ویرگول برای جداسازی تگ‌ها استفاده کنید.",
+  price: "قیمت اصلی محصول برای فروش در سایت می‌باشد. (اگر بر روی محصول تخفیف اعمال شود مبلغ تخفیف نمایش داده می‌شود.)",
+  currency: "واحد پول محصول را مشخص کنید.",
+  cost: "قیمتی که فروشگاه برای خرید یا تامین این محصول پرداخت کرده است؛ فقط برای محاسبات داخلی است و در سایت نمایش داده نمی‌شود.",
+  discount: "برای قراردادن تخفیف بر روی محصول این تیک را فعال کنید.",
+  discountType: "نوع برچسب تخفیف را مشخص کنید. (میتوانید از بخش تنظیمات، برچسب های تخفیف را تغییر دهید.)",
+  discountValue: "قیمت بعد از اعمال تخفیف را می‌توانید وارد کنید.",
   inventoryManage: "اگر فعال باشد، سیستم تعداد موجودی محصول را دنبال می‌کند.",
   inventoryQty: "تعداد فعلی محصول در انبار.",
   stockStatus: "وضعیت قابل نمایش محصول از نظر موجودی.",
   lowStockThreshold: "وقتی موجودی به این عدد یا کمتر برسد، محصول می‌تواند در لیست هشدار اتمام موجودی قرار بگیرد.",
   allowBackorder: "اگر فعال باشد، امکان ثبت سفارش حتی وقتی موجودی صفر است وجود دارد.",
-  media: "رسانه‌های محصول از کتابخانه رسانه یا آپلود مستقیم اضافه می‌شوند. برای محصول فعال باید یک رسانه اصلی مشخص شود.",
-  seoTitle: "فعلاً تغییر ساختار سئو انجام نشده؛ این مقدار عنوان پیشنهادی برای موتورهای جستجو است.",
-  seoDescription: "توضیح کوتاه پیشنهادی برای نمایش در موتورهای جستجو.",
-  seoCanonicalUrl: "اگر محصول چند آدرس مشابه دارد، آدرس اصلی را اینجا وارد کن.",
+  media: "رسانه‌های گالری در صفحه جزئیات محصول نمایش داده می‌شوند و جدا از تصویر اصلی کارت محصول هستند.",
+  titleImage: "این تصویر به عنوان عکس اصلی محصول نمایش داده می‌شود.",
+  doubleTitleImage: "اگر این گزینه فعال باشه موقعی که کاربر موس را روی تصویر اصلی محصول نگه دارد، تصویر دوم نمایش داده می‌شود.",
+  seoTitle: "عنوانی که در نتیجه گوگل و عنوان صفحه مرورگر نمایش داده می‌شود. بهتر است کوتاه، واضح و شامل نام محصول باشد.",
+  seoDescription: "متنی که معمولاً زیر عنوان سایت در گوگل نمایش داده می‌شود و باید کاربر را برای کلیک کردن قانع کند.",
+  seoCanonicalUrl: "اگر این محصول چند آدرس مشابه دارد، آدرس اصلی صفحه را اینجا وارد کن تا موتور جستجو نسخه اصلی را بشناسد.",
+  seoShareImage: "تصویری که هنگام اشتراک‌گذاری لینک محصول در پیام‌رسان‌ها و شبکه‌های اجتماعی نمایش داده می‌شود. اگر انتخاب نشود، تصویر اصلی کارت محصول استفاده می‌شود.",
 };
 
 //* 🟢 Form Defaults
@@ -64,6 +70,10 @@ const emptyProduct = () => ({
   currency: "",
   compareAt: "",
   cost: "",
+  discountEnabled: false,
+  discountType: "DISCOUNT",
+  discountMode: "price",
+  discountValue: "",
   inventoryManage: true,
   inventoryQty: "0",
   stockStatus: "IN_STOCK",
@@ -72,6 +82,9 @@ const emptyProduct = () => ({
   seoTitle: "",
   seoDescription: "",
   seoCanonicalUrl: "",
+  seoShareImage: null,
+  doubleTitleImage: false,
+  titleImage: { main: null, second: null },
   media: [],
 });
 
@@ -132,13 +145,8 @@ const currencyPersianLabel = (currency) => {
   return fallback[code] || code || "واحد پول";
 };
 
-const formatCurrencyOption = (currency) => {
-  const code = normalizeCurrencyCode(currency?.code);
-  const name = currencyPersianLabel(currency);
-  const symbol = String(currency?.symbol || "").trim();
+const formatCurrencyOption = (currency) => currencyPersianLabel(currency);
 
-  return [name, code, symbol ? `(${symbol})` : ""].filter(Boolean).join(" - ");
-};
 
 const isActiveStatus = (status) => status === "ACTIVE";
 
@@ -151,6 +159,38 @@ const hasValue = (value) => {
 const validateNonNegativeInteger = (value) => {
   const n = Number(stripNumberSeparators(value));
   return Number.isInteger(n) && n >= 0;
+};
+
+const toNumberOrNull = (value) => {
+  const raw = stripNumberSeparators(value);
+  if (raw === "") return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
+};
+
+const formatPercent = (value) => {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "0";
+  return Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, "");
+};
+
+const getDiscountMeta = ({ salePrice, enabled, mode, value }) => {
+  const sale = toNumberOrNull(salePrice);
+  const raw = toNumberOrNull(value);
+
+  if (!enabled || sale === null || sale <= 0 || raw === null) {
+    return { finalPrice: null, percent: null, valid: !enabled };
+  }
+
+  if (mode === "percent") {
+    const percent = Math.max(0, Math.min(100, raw));
+    const finalPrice = Math.round(sale * (100 - percent) / 100);
+    return { finalPrice, percent, valid: percent >= 0 && percent <= 100 };
+  }
+
+  const finalPrice = Math.max(0, Math.trunc(raw));
+  const percent = sale > 0 ? ((sale - finalPrice) / sale) * 100 : 0;
+  return { finalPrice, percent: Math.max(0, percent), valid: finalPrice >= 0 && finalPrice <= sale };
 };
 
 const parseTags = (value) => {
@@ -239,29 +279,33 @@ const mediaToPayload = (item, idx) => ({
   posterKey: item?.posterKey ? String(item.posterKey).trim() : undefined,
   posterUrl: String(item?.posterUrl || item?.poster || "").trim() || undefined,
   alt: String(item?.alt || "").trim() || undefined,
-  isPrimary: !!item?.isPrimary,
   order: Number.isInteger(Number(item?.order)) ? Number(item.order) : idx,
 });
 
-//* 🟢 Help Tooltip Label
-function HelpLabel({ children, help }) {
-  if (!help) return children;
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span>{children}</span>
-      <span className="group relative inline-flex h-5 w-5 items-center justify-center rounded-full border border-[color:var(--adm-border)] bg-[var(--adm-surface-2)] text-[11px] font-bold text-[var(--adm-text-muted)]">
-        ؟
-        <span className="pointer-events-none absolute right-1/2 top-7 z-50 hidden w-64 translate-x-1/2 rounded-2xl border border-[color:var(--adm-border)] bg-[var(--adm-surface)] p-3 text-right text-xs font-normal leading-6 text-[var(--adm-text)] shadow-[0_20px_60px_var(--adm-shadow)] group-hover:block">
-          {help}
-        </span>
-      </span>
-    </span>
-  );
-}
+const hasMediaRef = (item) => !!String(item?.url || item?.publicUrl || item?.key || "").trim();
+
+const titleImageToPayload = (item) => {
+  if (!hasMediaRef(item)) return undefined;
+  return {
+    type: getMediaType(item),
+    key: item?.key ? String(item.key).trim() : undefined,
+    url: String(item?.url || item?.publicUrl || "").trim() || undefined,
+    alt: String(item?.alt || "").trim() || undefined,
+  };
+};
+
+const normalizeTitleImageForForm = (titleImage, media = []) => {
+  const main = titleImage?.main || titleImage?.primary || titleImage?.first || null;
+  const second = titleImage?.second || titleImage?.secondary || null;
+  if (hasMediaRef(main) || hasMediaRef(second)) return { main: hasMediaRef(main) ? main : null, second: hasMediaRef(second) ? second : null };
+  const primaryMedia = Array.isArray(media) ? media.find((item) => item?.isPrimary && getMediaType(item) !== "video") : null;
+  return { main: primaryMedia || null, second: null };
+};
+
 
 function ProductField({ name, label, children, ...props }) {
   return (
-    <AdminField label={<HelpLabel help={FIELD_HELP[name]}>{label}</HelpLabel>} {...props}>
+    <AdminField label={<FieldHelpLabel label={label} description={FIELD_HELP[name]} />} {...props}>
       {children}
     </AdminField>
   );
@@ -372,6 +416,7 @@ export default function ProductEditorModal({
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
+  const [mediaPickerTarget, setMediaPickerTarget] = useState("gallery");
 
   const titleText = isEdit ? "ویرایش محصول" : "ایجاد محصول";
   const isActiveProduct = isActiveStatus(form.status);
@@ -411,6 +456,15 @@ export default function ProductEditorModal({
   );
 
   const selectedCurrencyLabel = currencyPersianLabel(selectedCurrency || form.currency);
+  const discountPreview = useMemo(
+    () => getDiscountMeta({
+      salePrice: form.price,
+      enabled: !!form.discountEnabled,
+      mode: form.discountMode,
+      value: form.discountValue,
+    }),
+    [form.discountEnabled, form.discountMode, form.discountValue, form.price]
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -506,10 +560,20 @@ export default function ProductEditorModal({
           tagInput: "",
           status: p?.status || "DRAFT",
           visible: typeof p?.visible === "boolean" ? p.visible : isActiveStatus(p?.status),
-          price: p?.price ?? "",
+          price: (p?.discount?.isActive || (p?.compareAt && p?.price && Number(p.compareAt) > Number(p.price)))
+            ? (p?.compareAt ?? "")
+            : (p?.price ?? ""),
           currency: normalizeCurrencyCode(p?.currency),
           compareAt: p?.compareAt ?? "",
           cost: p?.cost ?? "",
+          discountEnabled: !!(p?.discount?.isActive || (p?.compareAt && p?.price && Number(p.compareAt) > Number(p.price))),
+          discountType: p?.discount?.type || "DISCOUNT",
+          discountMode: String(p?.discount?.mode || "PRICE").toLowerCase() === "percent" ? "percent" : "price",
+          discountValue: (() => {
+            if (p?.discount?.isActive && p?.discount?.value != null) return p.discount.value;
+            if (p?.compareAt && p?.price && Number(p.compareAt) > Number(p.price)) return p.price;
+            return "";
+          })(),
           inventoryManage: invManage,
           inventoryQty: invQty,
           stockStatus: p?.stockStatus || "IN_STOCK",
@@ -518,7 +582,10 @@ export default function ProductEditorModal({
           seoTitle: p?.seo?.title || "",
           seoDescription: p?.seo?.description || "",
           seoCanonicalUrl: p?.seo?.canonicalUrl || "",
-          media: normalizedMedia,
+          seoShareImage: p?.seo?.shareImage || null,
+          doubleTitleImage: !!p?.doubleTitleImage,
+          titleImage: normalizeTitleImageForForm(p?.titleImage, normalizedMedia),
+          media: normalizedMedia.map((item) => ({ ...item, isPrimary: undefined })),
         }));
 
         setDraftMedia({ type: "image", url: "", alt: "" });
@@ -594,35 +661,54 @@ export default function ProductEditorModal({
       e.currency = "واحد پول انتخاب‌شده در کاتالوگ فعال نیست";
     }
 
-    const media = Array.isArray(form.media) ? form.media : [];
-    if (isActive && !media.length) {
-      e.media = "برای فعال‌سازی محصول، حداقل یک رسانه لازم است";
+    if (isActive && !hasMediaRef(form.titleImage?.main)) {
+      e.titleImage = "برای فعال‌سازی محصول، تصویر اصلی کارت محصول الزامی است";
+    }
+    if (isActive && form.doubleTitleImage && !hasMediaRef(form.titleImage?.second)) {
+      e.titleImageSecond = "وقتی تصویر دوم فعال است، انتخاب تصویر دوم الزامی است";
     }
 
+    const media = Array.isArray(form.media) ? form.media : [];
     if (media.length) {
-      const primaryCount = media.filter((i) => i?.isPrimary).length;
-      if (primaryCount !== 1) e.media = "باید دقیقاً یک رسانه اصلی داشته باشید";
       for (let idx = 0; idx < media.length; idx++) {
         const it = media[idx];
         if (!String(it?.url || it?.key || "").trim()) {
-          e.media = "برای هر رسانه، آدرس یا key الزامی است";
+          e.media = "برای هر رسانه گالری، آدرس یا key الزامی است";
           break;
         }
         if ((getMediaType(it) === "image" || getMediaType(it) === "gif") && !String(it?.alt || "").trim()) {
-          e.media = "برای هر تصویر، متن جایگزین الزامی است";
+          e.media = "برای هر تصویر گالری، متن جایگزین الزامی است";
           break;
         }
       }
     }
 
-    for (const key of ["compareAt", "cost", "inventoryQty", "lowStockThreshold"]) {
+    for (const key of ["cost", "inventoryQty", "lowStockThreshold"]) {
       const v = form[key];
       if (!hasValue(v)) continue;
       if (!validateNonNegativeInteger(v)) e[key] = "باید عدد صحیح و بزرگ‌تر یا مساوی صفر باشد";
     }
 
-    if (hasValue(form.compareAt) && hasValue(form.price) && Number(form.compareAt) < Number(form.price)) {
-      e.compareAt = "قیمت قبل از تخفیف باید از قیمت فروش بیشتر یا برابر باشد";
+    if (form.discountEnabled) {
+      const salePrice = toNumberOrNull(form.price);
+      const rawDiscount = toNumberOrNull(form.discountValue);
+      const meta = getDiscountMeta({
+        salePrice: form.price,
+        enabled: true,
+        mode: form.discountMode,
+        value: form.discountValue,
+      });
+
+      if (salePrice === null || salePrice <= 0) {
+        e.price = "برای فعال‌کردن تخفیف، قیمت فروش باید بزرگ‌تر از صفر باشد";
+      }
+      if (rawDiscount === null) {
+        e.discountValue = form.discountMode === "percent" ? "درصد تخفیف را وارد کنید" : "قیمت بعد از تخفیف را وارد کنید";
+      } else if (form.discountMode === "percent" && (rawDiscount < 0 || rawDiscount > 100)) {
+        e.discountValue = "درصد تخفیف باید بین ۰ تا ۱۰۰ باشد";
+      } else if (form.discountMode === "price" && !meta.valid) {
+        e.discountValue = "قیمت بعد از تخفیف باید کمتر یا مساوی قیمت فروش باشد";
+      }
     }
 
     setErrors(e);
@@ -632,6 +718,10 @@ export default function ProductEditorModal({
   const buildPayload = () => {
     const isActive = isActiveStatus(form.status);
     const mediaPayload = (Array.isArray(form.media) ? form.media : []).map(mediaToPayload).filter((item) => item.url || item.key);
+    const titleImagePayload = {
+      main: titleImageToPayload(form.titleImage?.main),
+      second: form.doubleTitleImage ? titleImageToPayload(form.titleImage?.second) : undefined,
+    };
 
     const payload = {
       status: form.status,
@@ -639,6 +729,8 @@ export default function ProductEditorModal({
       tags: parseTags([...form.tags, form.tagInput]),
       overviewHtml: String(form.overviewHtml || ""),
       media: mediaPayload,
+      doubleTitleImage: !!form.doubleTitleImage,
+      titleImage: titleImagePayload,
       images: [],
       inventory: {
         manage: !!form.inventoryManage,
@@ -658,9 +750,37 @@ export default function ProductEditorModal({
     if (isActive || slug) payload.slug = slug;
     if (isActive || shortDescription) payload.shortDescription = shortDescription;
     if (isActive || categoryId) payload.categoryId = categoryId;
-    if (hasValue(form.price)) payload.price = Number(stripNumberSeparators(form.price));
+    const salePrice = toNumberOrNull(form.price);
+    const discountMeta = getDiscountMeta({
+      salePrice: form.price,
+      enabled: !!form.discountEnabled,
+      mode: form.discountMode,
+      value: form.discountValue,
+    });
+
+    if (salePrice !== null) {
+      if (form.discountEnabled && discountMeta.finalPrice !== null) {
+        payload.price = discountMeta.finalPrice;
+        payload.compareAt = salePrice;
+        payload.discount = {
+          isActive: true,
+          type: form.discountType || "DISCOUNT",
+          mode: form.discountMode === "percent" ? "PERCENT" : "PRICE",
+          value: toNumberOrNull(form.discountValue),
+          finalPrice: discountMeta.finalPrice,
+          percent: Number(Number(discountMeta.percent || 0).toFixed(1)),
+        };
+      } else {
+        payload.price = salePrice;
+        payload.compareAt = null;
+        payload.discount = { isActive: false };
+      }
+    } else if (!form.discountEnabled) {
+      payload.compareAt = null;
+      payload.discount = { isActive: false };
+    }
+
     if (currency) payload.currency = currency;
-    if (hasValue(form.compareAt)) payload.compareAt = Number(stripNumberSeparators(form.compareAt));
     if (hasValue(form.cost)) payload.cost = Number(stripNumberSeparators(form.cost));
     if (hasValue(form.lowStockThreshold)) payload.lowStockThreshold = Number(stripNumberSeparators(form.lowStockThreshold));
 
@@ -668,8 +788,9 @@ export default function ProductEditorModal({
       title: String(form.seoTitle || "").trim(),
       description: String(form.seoDescription || "").trim(),
       canonicalUrl: String(form.seoCanonicalUrl || "").trim(),
+      shareImage: titleImageToPayload(form.seoShareImage),
     };
-    if (seo.title || seo.description || seo.canonicalUrl) payload.seo = seo;
+    if (seo.title || seo.description || seo.canonicalUrl || seo.shareImage) payload.seo = seo;
 
     return payload;
   };
@@ -705,7 +826,7 @@ export default function ProductEditorModal({
     }
   };
 
-  const handleMediaFileUpload = async (event, kind = "image") => {
+  const handleMediaFileUpload = async (event, kind = "image", target = "gallery") => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
@@ -737,13 +858,23 @@ export default function ProductEditorModal({
       const publicUrl = media?.publicUrl || media?.url;
       if (!publicUrl) throw new Error("آدرس عمومی فایل دریافت نشد");
 
-      setDraftMedia({
+      const nextMedia = {
         type: isVideo ? "video" : "image",
         key: media?.key,
         url: publicUrl,
         alt: draftMedia.alt || form.title || media?.alt || media?.title || nameWithoutExt,
-      });
-      toast.success("رسانه در کتابخانه آپلود شد؛ حالا می‌توانید آن را به گالری اضافه کنید");
+      };
+
+      if (target === "title-main") {
+        setTitleImageSlot("main", nextMedia);
+        toast.success("تصویر اصلی کارت محصول آپلود و انتخاب شد");
+      } else if (target === "title-second") {
+        setTitleImageSlot("second", nextMedia);
+        toast.success("تصویر دوم کارت محصول آپلود و انتخاب شد");
+      } else {
+        setDraftMedia(nextMedia);
+        toast.success("رسانه در کتابخانه آپلود شد؛ حالا می‌توانید آن را به گالری اضافه کنید");
+      }
     } catch (err) {
       console.error(err);
       toast.error(err?.response?.data?.message || err?.message || "آپلود رسانه ناموفق بود");
@@ -752,17 +883,61 @@ export default function ProductEditorModal({
     }
   };
 
-  const handlePickMedia = (media) => {
+  const normalizePickedMedia = (media) => {
     const url = String(media?.url || media?.publicUrl || "").trim();
     const key = media?.key ? String(media.key).trim() : undefined;
-    if (!url && !key) return;
-    setDraftMedia({
+    if (!url && !key) return null;
+    return {
       type: getMediaType(media),
       key,
       url,
       alt: media?.alt || media?.title || media?.originalName || form.title || "رسانه محصول",
-    });
-    toast.success("رسانه از کتابخانه انتخاب شد");
+    };
+  };
+
+  const setTitleImageSlot = (slot, media) => {
+    setForm((prev) => ({
+      ...prev,
+      titleImage: {
+        ...(prev.titleImage || {}),
+        [slot === "second" ? "second" : "main"]: media,
+      },
+    }));
+    setErrors((prev) => ({ ...prev, titleImage: undefined, titleImageSecond: undefined }));
+  };
+
+  const removeTitleImageSlot = (slot) => {
+    setForm((prev) => ({
+      ...prev,
+      titleImage: {
+        ...(prev.titleImage || {}),
+        [slot === "second" ? "second" : "main"]: null,
+      },
+    }));
+  };
+
+  const handlePickMedia = (media) => {
+    const picked = normalizePickedMedia(media);
+    if (!picked) return;
+
+    if (mediaPickerTarget === "title-main") {
+      setTitleImageSlot("main", picked);
+      toast.success("تصویر اصلی کارت محصول انتخاب شد");
+    } else if (mediaPickerTarget === "title-second") {
+      setTitleImageSlot("second", picked);
+      toast.success("تصویر دوم کارت محصول انتخاب شد");
+    } else if (mediaPickerTarget === "seo-share") {
+      setField("seoShareImage", picked);
+      toast.success("تصویر اشتراک‌گذاری انتخاب شد");
+    } else {
+      setDraftMedia(picked);
+      toast.success("رسانه از کتابخانه انتخاب شد");
+    }
+  };
+
+  const openMediaPicker = (target = "gallery") => {
+    setMediaPickerTarget(target);
+    setMediaPickerOpen(true);
   };
 
   const addOrUpdateMedia = () => {
@@ -794,17 +969,7 @@ export default function ProductEditorModal({
       if (editingMediaIndex !== null && editingMediaIndex >= 0) {
         media[editingMediaIndex] = { ...media[editingMediaIndex], ...nextItem };
       } else {
-        media.push({ ...nextItem, isPrimary: media.length === 0 });
-      }
-
-      const primaryCount = media.filter((item) => item.isPrimary).length;
-      if (primaryCount === 0 && media.length) media[0].isPrimary = true;
-      if (primaryCount > 1) {
-        let seen = false;
-        for (const item of media) {
-          if (item.isPrimary && !seen) seen = true;
-          else item.isPrimary = false;
-        }
+        media.push(nextItem);
       }
 
       return { ...prev, media: media.map((item, index) => ({ ...item, order: index })) };
@@ -863,8 +1028,8 @@ export default function ProductEditorModal({
     <div className="flex items-center justify-between gap-3">
       <div className="text-xs text-[var(--adm-text-muted)]">
         {isActiveProduct
-          ? "برای محصول فعال، فیلدهای ستاره‌دار الزامی هستند."
-          : "پیش‌نویس و آرشیو می‌توانند ناقص ذخیره شوند و در سایت نمایش داده نمی‌شوند."}
+          ? ""
+          : ""}
       </div>
       <div className="flex items-center gap-2">
         <AdminButton variant="secondary" onClick={onClose} disabled={loading}>
@@ -912,7 +1077,6 @@ export default function ProductEditorModal({
                 <AdminInput
                   value={form.title}
                   onChange={(e) => setField("title", e.target.value)}
-                  placeholder="مثلاً: گوشی سامسونگ A55"
                 />
               </ProductField>
 
@@ -920,7 +1084,6 @@ export default function ProductEditorModal({
                 <AdminInput
                   value={form.slug}
                   onChange={(e) => setField("slug", sanitizeSlugInput(e.target.value))}
-                  placeholder="مثلاً: samsung-a55"
                   dir="ltr"
                   className="text-left"
                 />
@@ -962,67 +1125,139 @@ export default function ProductEditorModal({
                   inputValue={form.tagInput}
                   onChange={(tags) => setField("tags", tags)}
                   onInputChange={(value) => setField("tagInput", value)}
-                  placeholder="مثلاً: گوشی، سامسونگ، 5g"
                 />
               </ProductField>
             </div>
           ) : null}
 
           {activeTab === "pricing" ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <ProductField name="price" label={`قیمت فروش (${selectedCurrencyLabel})`} required={isActiveProduct} error={errors.price}>
-                <AdminInput
-                  inputMode="numeric"
-                  value={formatNumberInput(form.price)}
-                  onChange={(e) => setField("price", toIntOrEmpty(e.target.value))}
-                  placeholder="مثلاً: 12,000,000"
-                  dir="ltr"
-                  className="text-left"
-                />
-              </ProductField>
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <ProductField name="currency" label="واحد پول" required={isActiveProduct} error={errors.currency || currencyError} className="md:col-span-2">
+                  <AdminSelect
+                    value={form.currency}
+                    disabled={currencyLoading || (!currenciesSorted.length && !form.currency)}
+                    onChange={(e) => setField("currency", e.target.value)}
+                  >
+                    <option value="">انتخاب واحد پول…</option>
+                    {currenciesSorted.map((currency) => (
+                      <option key={currency.code} value={currency.code} disabled={!!currency?.isCurrentOnly}>
+                        {formatCurrencyOption(currency)}
+                        {currency?.isCurrentOnly ? " - غیرفعال یا حذف‌شده از کاتالوگ" : ""}
+                      </option>
+                    ))}
+                  </AdminSelect>
+                  {!currencyLoading && !currencyError && !currenciesSorted.length ? (
+                    <p className="text-xs text-[var(--adm-warning)]">
+                      هیچ واحد پول فعالی در کاتالوگ پیدا نشد. واحدهای پیش‌فرض باید از backend seed شوند.
+                    </p>
+                  ) : null}
+                </ProductField>
+              </div>
 
-              <ProductField name="currency" label="واحد پول" required={isActiveProduct} error={errors.currency || currencyError}>
-                <AdminSelect
-                  value={form.currency}
-                  disabled={currencyLoading || (!currenciesSorted.length && !form.currency)}
-                  onChange={(e) => setField("currency", e.target.value)}
-                >
-                  <option value="">انتخاب واحد پول…</option>
-                  {currenciesSorted.map((currency) => (
-                    <option key={currency.code} value={currency.code} disabled={!!currency?.isCurrentOnly}>
-                      {formatCurrencyOption(currency)}
-                      {currency?.isCurrentOnly ? " - غیرفعال یا حذف‌شده از کاتالوگ" : ""}
-                    </option>
-                  ))}
-                </AdminSelect>
-                {!currencyLoading && !currencyError && !currenciesSorted.length ? (
-                  <p className="text-xs text-[var(--adm-warning)]">
-                    هیچ واحد پول فعالی در کاتالوگ پیدا نشد. واحدهای پیش‌فرض باید از backend seed شوند.
-                  </p>
+              <div className="h-px bg-[var(--adm-border)]" />
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <ProductField name="cost" label={`قیمت خریداری‌شده (${selectedCurrencyLabel})`} error={errors.cost}>
+                  <AdminInput
+                    inputMode="numeric"
+                    value={formatNumberInput(form.cost)}
+                    onChange={(e) => setField("cost", toIntOrEmpty(e.target.value))}
+                    dir="ltr"
+                    className="text-left"
+                  />
+                </ProductField>
+
+                <ProductField name="price" label={`قیمت فروش (${selectedCurrencyLabel})`} required={isActiveProduct} error={errors.price}>
+                  <AdminInput
+                    inputMode="numeric"
+                    value={formatNumberInput(form.price)}
+                    onChange={(e) => setField("price", toIntOrEmpty(e.target.value))}
+                    dir="ltr"
+                    className="text-left"
+                  />
+                </ProductField>
+              </div>
+
+              <div className="h-px bg-[var(--adm-border)]" />
+
+              <section className="rounded-2xl border border-[color:var(--adm-border)] bg-[var(--adm-surface-2)] p-4">
+                <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h3 className="text-sm font-bold text-[var(--adm-text)]">
+                      <FieldHelpLabel label="تخفیف محصول" description={FIELD_HELP.discount} />
+                    </h3>
+                  </div>
+
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-[var(--adm-text)]">
+                    <input
+                      type="checkbox"
+                      checked={!!form.discountEnabled}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setForm((prev) => ({
+                          ...prev,
+                          discountEnabled: checked,
+                          discountValue: checked ? prev.discountValue : "",
+                        }));
+                        setErrors((prev) => ({ ...prev, discountValue: undefined }));
+                      }}
+                      className="h-4 w-4 accent-[var(--adm-primary)]"
+                    />
+                    فعال‌سازی تخفیف
+                  </label>
+                </div>
+
+                {form.discountEnabled ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <ProductField name="discountType" label="نوع تخفیف">
+                      <AdminSelect value={form.discountType} onChange={(e) => setField("discountType", e.target.value)}>
+                        <option value="DISCOUNT">تخفیف</option>
+                        <option value="SPECIAL">تخفیف ویژه</option>
+                      </AdminSelect>
+                    </ProductField>
+
+                    <ProductField
+                      name="discountValue"
+                      label={form.discountMode === "percent" ? "درصد تخفیف" : `قیمت بعد از تخفیف (${selectedCurrencyLabel})`}
+                      error={errors.discountValue}
+                    >
+                      <div className="relative">
+                        <AdminInput
+                          inputMode="numeric"
+                          value={formatNumberInput(form.discountValue)}
+                          onChange={(e) => setField("discountValue", toIntOrEmpty(e.target.value))}
+                          dir="ltr"
+                          className="text-right pl-24"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setForm((prev) => ({
+                              ...prev,
+                              discountMode: prev.discountMode === "percent" ? "price" : "percent",
+                              discountValue: "",
+                            }));
+                            setErrors((prev) => ({ ...prev, discountValue: undefined }));
+                          }}
+                          className="absolute left-2 top-1/2 inline-flex h-7 -translate-y-1/2 items-center rounded-lg border border-[color:var(--adm-border)] bg-[var(--adm-surface)] px-2 text-[11px] font-bold text-[var(--adm-primary)] transition hover:bg-[var(--adm-primary-soft)]"
+                        >
+                          {form.discountMode === "percent" ? "محاسبه به قیمت" : "محاسبه به درصد"}
+                        </button>
+                      </div>
+                      <p className="text-xs leading-6 text-[var(--adm-text-muted)]">
+                        {form.discountMode === "percent"
+                          ? discountPreview.finalPrice !== null
+                            ? `قیمت بعد از تخفیف: ${formatNumberInput(discountPreview.finalPrice)} ${selectedCurrencyLabel}`
+                            : "با وارد کردن درصد، قیمت بعد از تخفیف محاسبه می‌شود."
+                          : discountPreview.percent !== null
+                            ? `${formatPercent(discountPreview.percent)}٪ تخفیف`
+                            : "با وارد کردن قیمت، درصد تخفیف محاسبه می‌شود."}
+                      </p>
+                    </ProductField>
+                  </div>
                 ) : null}
-              </ProductField>
-
-              <ProductField name="compareAt" label={`قیمت قبل از تخفیف (${selectedCurrencyLabel})`} error={errors.compareAt}>
-                <AdminInput
-                  inputMode="numeric"
-                  value={formatNumberInput(form.compareAt)}
-                  onChange={(e) => setField("compareAt", toIntOrEmpty(e.target.value))}
-                  placeholder="مثلاً: 15,000,000"
-                  dir="ltr"
-                  className="text-left"
-                />
-              </ProductField>
-
-              <ProductField name="cost" label={`قیمت خریداری‌شده (${selectedCurrencyLabel})`} error={errors.cost}>
-                <AdminInput
-                  inputMode="numeric"
-                  value={formatNumberInput(form.cost)}
-                  onChange={(e) => setField("cost", toIntOrEmpty(e.target.value))}
-                  placeholder="مثلاً: 9,000,000"
-                  dir="ltr"
-                  className="text-left"
-                />
-              </ProductField>
+              </section>
             </div>
           ) : null}
 
@@ -1040,7 +1275,6 @@ export default function ProductEditorModal({
                   inputMode="numeric"
                   value={formatNumberInput(form.inventoryQty)}
                   onChange={(e) => setField("inventoryQty", toIntOrEmpty(e.target.value))}
-                  placeholder="مثلاً: 10"
                   dir="ltr"
                   className="text-left"
                 />
@@ -1059,7 +1293,6 @@ export default function ProductEditorModal({
                   inputMode="numeric"
                   value={formatNumberInput(form.lowStockThreshold)}
                   onChange={(e) => setField("lowStockThreshold", toIntOrEmpty(e.target.value))}
-                  placeholder="مثلاً: 3"
                   dir="ltr"
                   className="text-left"
                 />
@@ -1076,24 +1309,29 @@ export default function ProductEditorModal({
 
           {activeTab === "media" ? (
             <>
-              {!isActiveProduct ? (
-                <div className="mb-4 rounded-2xl border border-[color:var(--adm-border)] bg-[var(--adm-surface-2)] px-4 py-3 text-xs leading-6 text-[var(--adm-text-muted)]">
-                  رسانه برای پیش‌نویس اختیاری است؛ اما برای فعال‌سازی محصول باید حداقل یک رسانه و دقیقاً یک رسانه اصلی داشته باشید.
-                </div>
-              ) : null}
               <ProductMediaEditor
                 media={form.media}
+                titleImage={form.titleImage}
+                doubleTitleImage={form.doubleTitleImage}
                 draftMedia={draftMedia}
                 editingMediaIndex={editingMediaIndex}
                 uploadingMedia={uploadingMedia}
                 uploadProgress={uploadProgress}
                 error={errors.media}
+                titleImageError={errors.titleImage}
+                titleImageSecondError={errors.titleImageSecond}
                 onUploadFile={handleMediaFileUpload}
-                onPickFromLibrary={() => setMediaPickerOpen(true)}
+                onPickFromLibrary={() => openMediaPicker("gallery")}
+                onPickTitleImage={(slot) => openMediaPicker(slot === "second" ? "title-second" : "title-main")}
+                onChangeTitleImage={setTitleImageSlot}
+                onRemoveTitleImage={removeTitleImageSlot}
+                onDoubleTitleImageChange={(checked) => {
+                  setField("doubleTitleImage", checked);
+                  if (!checked) removeTitleImageSlot("second");
+                }}
                 onChangeDraft={(next) => setDraftMedia((prev) => ({ ...prev, ...next }))}
                 onCancelEdit={cancelEditMedia}
                 onAddOrUpdate={addOrUpdateMedia}
-                onSetPrimary={setPrimaryMedia}
                 onStartEdit={startEditMedia}
                 onRemove={removeMedia}
               />
@@ -1101,18 +1339,56 @@ export default function ProductEditorModal({
           ) : null}
 
           {activeTab === "seo" ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <ProductField name="seoTitle" label="SEO Title" className="md:col-span-2">
-                <AdminInput value={form.seoTitle} onChange={(e) => setField("seoTitle", e.target.value)} placeholder="عنوان سئو" />
-              </ProductField>
+            <div className="space-y-5">
+              <div className="rounded-2xl border border-[color:var(--adm-border)] bg-[var(--adm-surface-2)] px-4 py-3 text-xs leading-6 text-[var(--adm-text-muted)]">
+                این بخش مشخص می‌کند صفحه محصول در گوگل و هنگام اشتراک‌گذاری لینک چطور نمایش داده شود. اگر چیزی وارد نشود، سیستم از نام محصول و تصویر اصلی کارت محصول استفاده می‌کند.
+              </div>
 
-              <ProductField name="seoDescription" label="SEO Description" className="md:col-span-2">
-                <AdminTextarea value={form.seoDescription} onChange={(e) => setField("seoDescription", e.target.value)} placeholder="توضیحات سئو" />
-              </ProductField>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <ProductField name="seoTitle" label="عنوان نمایش در گوگل" className="md:col-span-2">
+                  <AdminInput value={form.seoTitle} onChange={(e) => setField("seoTitle", e.target.value)} maxLength={60} />
+                  <p className="mt-1 text-xs text-[var(--adm-text-muted)]">{String(form.seoTitle || "").length}/60 کاراکتر</p>
+                </ProductField>
 
-              <ProductField name="seoCanonicalUrl" label="Canonical URL" className="md:col-span-2">
-                <AdminInput value={form.seoCanonicalUrl} onChange={(e) => setField("seoCanonicalUrl", e.target.value)} placeholder="https://..." />
-              </ProductField>
+                <ProductField name="seoDescription" label="توضیح نمایش در گوگل" className="md:col-span-2">
+                  <AdminTextarea value={form.seoDescription} onChange={(e) => setField("seoDescription", e.target.value)} placeholder="متنی کوتاه که کاربر را برای کلیک روی محصول قانع کند." maxLength={160} />
+                  <p className="mt-1 text-xs text-[var(--adm-text-muted)]">{String(form.seoDescription || "").length}/160 کاراکتر</p>
+                </ProductField>
+
+                <ProductField name="seoCanonicalUrl" label="آدرس اصلی صفحه" className="md:col-span-2">
+                  <AdminInput value={form.seoCanonicalUrl} onChange={(e) => setField("seoCanonicalUrl", e.target.value)} placeholder="https://example.com/products/product-slug" dir="ltr" className="text-left" />
+                </ProductField>
+              </div>
+
+              <div className="rounded-2xl border border-[color:var(--adm-border)] bg-[var(--adm-surface-2)] p-4">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <div className="text-sm font-black text-[var(--adm-text)]">
+                    <FieldHelpLabel label="تصویر اشتراک‌گذاری" description={FIELD_HELP.seoShareImage} />
+                  </div>
+                  {hasMediaRef(form.seoShareImage) ? (
+                    <button type="button" onClick={() => setField("seoShareImage", null)} className="text-xs font-bold text-[var(--adm-error)] hover:underline">حذف</button>
+                  ) : null}
+                </div>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-[160px_1fr] md:items-center">
+                  <div className="h-36 overflow-hidden rounded-2xl border border-[color:var(--adm-border)] bg-[var(--adm-surface)]">
+                    {hasMediaRef(form.seoShareImage || form.titleImage?.main) ? (
+                      <img src={(form.seoShareImage || form.titleImage?.main)?.url || (form.seoShareImage || form.titleImage?.main)?.publicUrl} alt={(form.seoShareImage || form.titleImage?.main)?.alt || form.title || "تصویر اشتراک‌گذاری"} className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full items-center justify-center text-xs text-[var(--adm-text-muted)]">تصویری انتخاب نشده</div>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <AdminButton variant="secondary" onClick={() => openMediaPicker("seo-share")}>انتخاب تصویر از رسانه‌ها</AdminButton>
+                    <p className="text-xs leading-6 text-[var(--adm-text-muted)]">اگر تصویر انتخاب نکنی، تصویر اصلی کارت محصول برای اشتراک‌گذاری استفاده می‌شود.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-[color:var(--adm-border)] bg-[var(--adm-surface)] p-4" dir="ltr">
+                <p className="text-xs text-green-700">example.com/products/{form.slug || "product-slug"}</p>
+                <h3 className="mt-1 text-lg font-medium text-blue-700">{form.seoTitle || form.title || "عنوان محصول در گوگل"}</h3>
+                <p className="mt-1 text-sm leading-6 text-slate-600">{form.seoDescription || form.shortDescription || "توضیح کوتاه محصول در این قسمت شبیه نتیجه گوگل نمایش داده می‌شود."}</p>
+              </div>
             </div>
           ) : null}
         </div>
@@ -1122,9 +1398,9 @@ export default function ProductEditorModal({
         open={mediaPickerOpen}
         onClose={() => setMediaPickerOpen(false)}
         usage="products"
-        kind=""
-        title="انتخاب رسانه محصول"
-        description="از تصاویر و ویدئوهای موجود در کتابخانه رسانه برای گالری محصول استفاده کن."
+        kind={mediaPickerTarget === "gallery" ? "" : "image"}
+        title={mediaPickerTarget === "seo-share" ? "انتخاب تصویر اشتراک‌گذاری" : mediaPickerTarget === "title-second" ? "انتخاب تصویر دوم کارت محصول" : mediaPickerTarget === "title-main" ? "انتخاب تصویر اصلی کارت محصول" : "انتخاب رسانه محصول"}
+        description={mediaPickerTarget === "gallery" ? "از تصاویر و ویدئوهای موجود در کتابخانه رسانه برای گالری محصول استفاده کن." : "برای این بخش فقط تصویر انتخاب کن."}
         onSelect={handlePickMedia}
       />
     </AdminModal>

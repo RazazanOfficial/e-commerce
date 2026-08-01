@@ -33,6 +33,7 @@ const ALLOWED_UPDATE_FIELDS = new Set([
   "currency",
   "compareAt",
   "cost",
+  "discount",
   "inventory",
   "stockStatus",
   "lowStockThreshold",
@@ -43,6 +44,8 @@ const ALLOWED_UPDATE_FIELDS = new Set([
   "options",
   "variants",
   "media",
+  "doubleTitleImage",
+  "titleImage",
   "images",
   "videos",
   "attributes",
@@ -139,13 +142,22 @@ const parseIntegerField = (
   label,
   { required = false, min = 0 } = {}
 ) => {
-  if (value === undefined || value === null || value === "") {
+  if (value === undefined) {
     if (required) {
       const err = new Error(`${label} الزامی است`);
       err.statusCode = 400;
       throw err;
     }
     return undefined;
+  }
+
+  if (value === null || value === "") {
+    if (required) {
+      const err = new Error(`${label} الزامی است`);
+      err.statusCode = 400;
+      throw err;
+    }
+    return null;
   }
 
   const num = Number(value);
@@ -300,6 +312,49 @@ const normalizeTags = (tags) => {
       .filter(Boolean);
   }
   return [];
+};
+
+//* 🟢 normalizeDiscount Utility
+const normalizeDiscount = (discount) => {
+  if (discount === undefined) return undefined;
+
+  if (!discount || typeof discount !== "object" || discount.isActive !== true) {
+    return { isActive: false, type: "DISCOUNT", mode: "PRICE", value: null, finalPrice: null, percent: null };
+  }
+
+  const type = validateEnumIfProvided(discount.type || "DISCOUNT", "نوع تخفیف", ["DISCOUNT", "SPECIAL"]) || "DISCOUNT";
+  const mode = validateEnumIfProvided(discount.mode || "PRICE", "حالت تخفیف", ["PRICE", "PERCENT"]) || "PRICE";
+
+  const rawValue = Number(discount.value);
+  const rawFinalPrice = Number(discount.finalPrice);
+  const rawPercent = Number(discount.percent);
+
+  if (!Number.isFinite(rawValue) || rawValue < 0) {
+    const err = new Error("مقدار تخفیف نامعتبر است");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (!Number.isFinite(rawFinalPrice) || !Number.isInteger(rawFinalPrice) || rawFinalPrice < 0) {
+    const err = new Error("قیمت بعد از تخفیف نامعتبر است");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (!Number.isFinite(rawPercent) || rawPercent < 0 || rawPercent > 100) {
+    const err = new Error("درصد تخفیف باید بین ۰ تا ۱۰۰ باشد");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  return {
+    isActive: true,
+    type,
+    mode,
+    value: mode === "PERCENT" ? Number(rawValue.toFixed(1)) : Math.trunc(rawValue),
+    finalPrice: Math.trunc(rawFinalPrice),
+    percent: Number(rawPercent.toFixed(1)),
+  };
 };
 
 //* 🟢 normalizeInventory Utility
@@ -459,20 +514,6 @@ const normalizeMedia = (media, { required = false, isActive = false } = {}) => {
     };
   });
 
-
-  const primaryCount = mapped.filter((i) => i.isPrimary === true).length;
-  if (primaryCount > 1) {
-    const err = new Error("در media فقط یک آیتم می‌تواند اصلی باشد");
-      err.statusCode = 400;
-      throw err;
-  }
-  if (isActive && primaryCount !== 1) {
-    const err = new Error("برای محصول فعال، باید دقیقاً یک رسانه اصلی انتخاب شود");
-      err.statusCode = 400;
-      throw err;
-  }
-
-
   if (isActive) {
     for (const it of mapped) {
       if ((it.type === "image" || it.type === "gif") && !it.alt) {
@@ -488,12 +529,79 @@ const normalizeMedia = (media, { required = false, isActive = false } = {}) => {
   return mapped;
 };
 
+const normalizeSingleProductMedia = (item, label = "رسانه") => {
+  if (!item || typeof item !== "object") return undefined;
+  const normalized = normalizeMedia([item], { required: false, isActive: false })?.[0];
+  if (!normalized) return undefined;
+  if (!["image", "gif"].includes(normalized.type)) {
+    const err = new Error(`${label} باید تصویر باشد`);
+    err.statusCode = 400;
+    throw err;
+  }
+  return {
+    type: normalized.type,
+    key: normalized.key,
+    url: normalized.url,
+    alt: normalized.alt,
+    order: 0,
+  };
+};
+
+const normalizeTitleImage = (titleImage, { isActive = false, doubleTitleImage = false, fallbackMedia = [] } = {}) => {
+  const fallback = Array.isArray(fallbackMedia)
+    ? fallbackMedia.find((item) => item && ["image", "gif"].includes(String(item.type || "").toLowerCase()) && (item.isPrimary || item.key || item.url))
+    : null;
+
+  const mainInput = titleImage?.main || titleImage?.primary || titleImage?.first || fallback || undefined;
+  const secondInput = titleImage?.second || titleImage?.secondary || undefined;
+
+  const main = normalizeSingleProductMedia(mainInput, "تصویر اصلی کارت محصول");
+  const second = doubleTitleImage ? normalizeSingleProductMedia(secondInput, "تصویر دوم کارت محصول") : undefined;
+
+  if (isActive && !main) {
+    const err = new Error("برای محصول فعال، تصویر اصلی کارت محصول الزامی است");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (isActive && doubleTitleImage && !second) {
+    const err = new Error("وقتی تصویر دوم کارت محصول فعال است، تصویر دوم الزامی است");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (!main && !second) return undefined;
+  return { main, second };
+};
+
 const safeBuildPublicUrl = (key) => {
   try {
     return buildPublicUrl(key);
   } catch (_) {
     return undefined;
   }
+};
+
+const shapeSingleMediaForResponse = (m) => {
+  if (!m) return undefined;
+  const key = m.key ? String(m.key).trim() : undefined;
+  const posterKey = m.posterKey ? String(m.posterKey).trim() : undefined;
+  return {
+    type: m.type,
+    key,
+    url: key ? safeBuildPublicUrl(key) : (m.url ? String(m.url).trim() : undefined),
+    posterKey,
+    posterUrl: posterKey ? safeBuildPublicUrl(posterKey) : (m.posterUrl ? String(m.posterUrl).trim() : undefined),
+    alt: m.alt,
+    order: m.order || 0,
+  };
+};
+
+const shapeTitleImageForResponse = (titleImage = {}) => {
+  const main = shapeSingleMediaForResponse(titleImage?.main);
+  const second = shapeSingleMediaForResponse(titleImage?.second);
+  if (!main && !second) return undefined;
+  return { main, second };
 };
 
 const buildUnifiedMediaForResponse = (p) => {
@@ -562,8 +670,13 @@ const shapeProductForResponse = (p) => {
   const shaped = {
     ...(base || {}),
     media,
-    primaryMediaUrl,
+    titleImage: shapeTitleImageForResponse(base?.titleImage) || base?.titleImage,
+    primaryMediaUrl: shapeTitleImageForResponse(base?.titleImage)?.main?.url || primaryMediaUrl,
   };
+
+  if (shaped.seo?.shareImage) {
+    shaped.seo.shareImage = shapeSingleMediaForResponse(shaped.seo.shareImage);
+  }
 
   shaped.overviewHtml = sanitizeProductOverviewHtml(shaped.overviewHtml);
 
@@ -729,6 +842,10 @@ const normalizeSeo = (seo) => {
   if (seo.canonicalUrl !== undefined) {
     result.canonicalUrl = String(seo.canonicalUrl).trim();
   }
+  if (seo.shareImage !== undefined) {
+    const share = normalizeSingleProductMedia(seo.shareImage, "تصویر اشتراک‌گذاری");
+    if (share) result.shareImage = share;
+  }
   return result;
 };
 
@@ -806,9 +923,11 @@ module.exports = {
   parseIntegerField,
   validateCurrency,
   normalizeTags,
+  normalizeDiscount,
   normalizeInventory,
   normalizeImages,
   normalizeMedia,
+  normalizeTitleImage,
   safeBuildPublicUrl,
   buildUnifiedMediaForResponse,
   shapeProductForResponse,

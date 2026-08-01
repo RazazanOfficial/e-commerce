@@ -101,9 +101,37 @@ const UnifiedMediaSchema = new Schema(
   { _id: false }
 );
 
+const ProductTitleImageSchema = new Schema(
+  {
+    main: { type: UnifiedMediaSchema, default: undefined },
+    second: { type: UnifiedMediaSchema, default: undefined },
+  },
+  { _id: false }
+);
+
 
 //* 🟢 Validation Helpers
 const isIntOrUndef = (v) => v == null || Number.isInteger(v);
+
+const DiscountSchema = new Schema(
+  {
+    isActive: { type: Boolean, default: false },
+    type: {
+      type: String,
+      enum: ["DISCOUNT", "SPECIAL"],
+      default: "DISCOUNT",
+    },
+    mode: {
+      type: String,
+      enum: ["PRICE", "PERCENT"],
+      default: "PRICE",
+    },
+    value: { type: Number, min: 0 },
+    finalPrice: { type: Number, min: 0, validate: { validator: isIntOrUndef } },
+    percent: { type: Number, min: 0, max: 100 },
+  },
+  { _id: false }
+);
 
 
 const FaqSchema = new Schema(
@@ -231,6 +259,8 @@ const ProductSchema = new Schema(
       validate: { validator: isIntOrUndef },
     },
 
+    discount: { type: DiscountSchema, default: () => ({ isActive: false }) },
+
     inventory: {
       manage: { type: Boolean, default: true },
       qty: {
@@ -264,6 +294,9 @@ const ProductSchema = new Schema(
     ],
     variants: [VariantSchema],
 
+    doubleTitleImage: { type: Boolean, default: false },
+    titleImage: { type: ProductTitleImageSchema, default: undefined },
+
     media: {
       type: [UnifiedMediaSchema],
       default: undefined,
@@ -274,14 +307,9 @@ const ProductSchema = new Schema(
           if (arr.length === 0) return true;
 
 
-          const primaryCount = arr.filter((m) => m && m.isPrimary === true).length;
-          if (this.status === "ACTIVE") {
-            return primaryCount === 1;
-          }
-
-          return primaryCount <= 1;
+          return arr.every((m) => m && (m.key || m.url));
         },
-        message: "برای محصول فعال، در media باید دقیقاً یک آیتم اصلی مشخص شود",
+        message: "ساختار media محصول نامعتبر است",
       },
     },
 
@@ -291,6 +319,8 @@ const ProductSchema = new Schema(
         validator(arr) {
           const hasMedia =
             Array.isArray(this.media) && this.media.length > 0;
+          const hasTitleImage =
+            this.titleImage && this.titleImage.main && (this.titleImage.main.key || this.titleImage.main.url);
 
 
           if (this.status !== "ACTIVE") {
@@ -301,7 +331,7 @@ const ProductSchema = new Schema(
           }
 
 
-          if (hasMedia) {
+          if (hasTitleImage || hasMedia) {
             if (arr == null) return true;
             if (!Array.isArray(arr)) return false;
             if (arr.length === 0) return true;
@@ -326,6 +356,7 @@ const ProductSchema = new Schema(
       title: { type: String, maxlength: 60, trim: true },
       description: { type: String, maxlength: 160, trim: true },
       canonicalUrl: { type: String, trim: true },
+      shareImage: { type: UnifiedMediaSchema, default: undefined },
     },
 
     shipping: {
@@ -363,7 +394,24 @@ const ProductSchema = new Schema(
 
 
 //* 🟢 Product Hooks
+const hasMediaRef = (item) => !!(item && (item.key || item.url));
+
 ProductSchema.pre("validate", function (next) {
+
+  if (!this.titleImage) this.titleImage = {};
+
+  if (!this.doubleTitleImage && this.titleImage) {
+    this.titleImage.second = undefined;
+  }
+
+  if (this.status === "ACTIVE") {
+    if (!hasMediaRef(this.titleImage?.main)) {
+      this.invalidate("titleImage.main", "برای محصول فعال، تصویر اصلی کارت محصول الزامی است");
+    }
+    if (this.doubleTitleImage && !hasMediaRef(this.titleImage?.second)) {
+      this.invalidate("titleImage.second", "برای محصول فعال با تصویر دوم، انتخاب تصویر دوم الزامی است");
+    }
+  }
 
   if (this.status !== "ACTIVE") {
     this.visible = false;

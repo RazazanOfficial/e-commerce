@@ -8,9 +8,11 @@ const {
   parseIntegerField,
   validateCurrency,
   normalizeTags,
+  normalizeDiscount,
   normalizeInventory,
   normalizeImages,
   normalizeMedia,
+  normalizeTitleImage,
   shapeProductForResponse,
   validateEnumIfProvided,
   validateOptionalObjectId,
@@ -42,6 +44,7 @@ const createProduct = async (req, res) => {
       currency,
       compareAt,
       cost,
+      discount,
       inventory,
       stockStatus,
       lowStockThreshold,
@@ -52,6 +55,8 @@ const createProduct = async (req, res) => {
       options,
       variants,
       media,
+      doubleTitleImage,
+      titleImage,
       images,
       videos,
       attributes,
@@ -170,6 +175,17 @@ const createProduct = async (req, res) => {
     }
 
 
+    //* 🟢 Discount Normalization
+    let normalizedDiscount;
+    try {
+      normalizedDiscount = normalizeDiscount(discount);
+    } catch (e) {
+      return res
+        .status(400)
+        .json({ success: false, error: true, message: e.message });
+    }
+
+
     //* 🟢 Currency Validation
     let normalizedCurrency;
     if (isActive || (currency !== undefined && currency !== null && currency !== "")) {
@@ -211,23 +227,25 @@ const createProduct = async (req, res) => {
 
     let normalizedImages;
     try {
-      normalizedImages = normalizeImages(images, { required: isActive && !(Array.isArray(normalizedMedia) && normalizedMedia.length > 0) });
+      normalizedImages = normalizeImages(images, { required: false });
     } catch (e) {
       return res
         .status(400)
         .json({ success: false, error: true, message: e.message });
     }
 
-    if (isActive) {
-      const hasMedia = Array.isArray(normalizedMedia) && normalizedMedia.length > 0;
-      const hasImages = Array.isArray(normalizedImages) && normalizedImages.length > 0;
-      if (!hasMedia && !hasImages) {
-        return res.status(400).json({
-          success: false,
-          error: true,
-          message: "برای محصول فعال، حداقل یک رسانه یا تصویر لازم است",
-        });
-      }
+    const normalizedDoubleTitleImage = typeof doubleTitleImage === "boolean" ? doubleTitleImage : false;
+    let normalizedTitleImage;
+    try {
+      normalizedTitleImage = normalizeTitleImage(titleImage, {
+        isActive,
+        doubleTitleImage: normalizedDoubleTitleImage,
+        fallbackMedia: normalizedMedia,
+      });
+    } catch (e) {
+      return res
+        .status(400)
+        .json({ success: false, error: true, message: e.message });
     }
 
 
@@ -286,6 +304,7 @@ const createProduct = async (req, res) => {
       allowBackorder,
       restockNotifyEnabled,
       hasVariants,
+      doubleTitleImage: normalizedDoubleTitleImage,
     };
 
     if (title !== undefined) payload.title = title;
@@ -308,6 +327,7 @@ const createProduct = async (req, res) => {
     if (normalizedCurrency !== undefined) payload.currency = normalizedCurrency;
     if (compareAtInt !== undefined) payload.compareAt = compareAtInt;
     if (costInt !== undefined) payload.cost = costInt;
+    if (normalizedDiscount !== undefined) payload.discount = normalizedDiscount;
     if (normalizedInventory !== undefined) payload.inventory = normalizedInventory;
     if (stockStatus) payload.stockStatus = stockStatus;
     if (lowStockThreshInt !== undefined) payload.lowStockThreshold = lowStockThreshInt;
@@ -315,6 +335,7 @@ const createProduct = async (req, res) => {
 
     if (normalizedOptions !== undefined) payload.options = normalizedOptions;
     if (normalizedVariants !== undefined) payload.variants = normalizedVariants;
+    if (normalizedTitleImage !== undefined) payload.titleImage = normalizedTitleImage;
     if (normalizedMedia !== undefined) payload.media = normalizedMedia;
     if (normalizedImages !== undefined) payload.images = normalizedImages;
 

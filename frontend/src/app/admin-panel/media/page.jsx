@@ -5,6 +5,7 @@ import { toast } from "react-toastify";
 import {
   Check,
   Copy,
+  Edit3,
   FileImage,
   HelpCircle,
   ImageIcon,
@@ -120,7 +121,7 @@ function TagChipsInput({
   draft,
   onTagsChange,
   onDraftChange,
-  placeholder
+  placeholder,
 }) {
   const commitTags = (raw) => {
     const parsed = parseMediaTags(raw);
@@ -302,7 +303,7 @@ function MediaPreview({ item, className }) {
   );
 }
 
-function MediaCard({ item, onDelete, onPreview }) {
+function MediaCard({ item, onDelete, onPreview, onEdit }) {
   const url = getMediaPublicUrl(item);
   const title = getMediaDisplayTitle(item);
   const fileName = getMediaFileName(item);
@@ -401,14 +402,22 @@ function MediaCard({ item, onDelete, onPreview }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           <AdminButton
             variant="secondary"
             size="sm"
             onClick={copyUrl}
             leftIcon={Copy}
           >
-            کپی URL
+            کپی
+          </AdminButton>
+          <AdminButton
+            variant="secondary"
+            size="sm"
+            onClick={() => onEdit(item)}
+            leftIcon={Edit3}
+          >
+            ویرایش
           </AdminButton>
           <AdminButton
             variant="danger"
@@ -444,6 +453,9 @@ export default function AdminMediaPage() {
   const [uploadForm, setUploadForm] = useState(defaultUploadForm);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [previewTarget, setPreviewTarget] = useState(null);
+  const [editTarget, setEditTarget] = useState(null);
+  const [editForm, setEditForm] = useState({ displayName: "", usage: ["other"], alt: "", tags: [], tagDraft: "" });
+  const [editing, setEditing] = useState(false);
   const [mediaStats, setMediaStats] = useState({
     total: 0,
     usageCounts: initialUsageCounts,
@@ -603,6 +615,55 @@ export default function AdminMediaPage() {
     }
   };
 
+
+  const openEditModal = (item) => {
+    setEditTarget(item);
+    setEditForm({
+      displayName: getMediaDisplayTitle(item),
+      usage: normalizeMediaUsage(item?.usage || ["other"]),
+      alt: item?.alt || "",
+      tags: Array.isArray(item?.tags) ? item.tags.filter(Boolean) : [],
+      tagDraft: "",
+    });
+  };
+
+  const closeEditModal = () => {
+    if (editing) return;
+    setEditTarget(null);
+    setEditForm({ displayName: "", usage: ["other"], alt: "", tags: [], tagDraft: "" });
+  };
+
+  const handleEditSubmit = async () => {
+    if (!editTarget?._id) return;
+    try {
+      setEditing(true);
+      const { url, method } = backApis.updateMediaAsset(editTarget._id);
+      const res = await apiClient({
+        url,
+        method,
+        data: {
+          title: editForm.displayName,
+          alt: editForm.alt,
+          usage: editForm.usage,
+          tags: parseMediaTags([...editForm.tags, editForm.tagDraft]),
+        },
+      });
+
+      const updated = res?.data?.data;
+      if (updated?._id) {
+        setItems((prev) => prev.map((item) => (item._id === updated._id ? updated : item)));
+      }
+      toast.success("رسانه بروزرسانی شد");
+      closeEditModal();
+      refreshCurrentData(page);
+    } catch (err) {
+      console.error(err);
+      toast.error(err?.response?.data?.message || "ویرایش رسانه ناموفق بود");
+    } finally {
+      setEditing(false);
+    }
+  };
+
   const uploadKindLabel = pendingKind === "video" ? "ویدئو" : "عکس";
 
   return (
@@ -727,6 +788,7 @@ export default function AdminMediaPage() {
               item={item}
               onDelete={setDeleteTarget}
               onPreview={setPreviewTarget}
+              onEdit={openEditModal}
             />
           ))}
           {!loading && !items.length ? (
@@ -936,6 +998,64 @@ export default function AdminMediaPage() {
           }
         }
       `}</style>
+
+
+
+      <AdminModal
+        open={!!editTarget}
+        onClose={closeEditModal}
+        size="lg"
+        title="ویرایش رسانه"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <AdminButton variant="secondary" onClick={closeEditModal} disabled={editing}>
+              انصراف
+            </AdminButton>
+            <AdminButton onClick={handleEditSubmit} loading={editing}>
+              ذخیره تغییرات
+            </AdminButton>
+          </div>
+        }
+      >
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-[180px_1fr]">
+            <div className="h-40 overflow-hidden rounded-2xl border border-[color:var(--adm-border)] bg-[var(--adm-surface-2)]">
+              {editTarget ? <MediaPreview item={editTarget} /> : null}
+            </div>
+            <div className="space-y-4">
+              <AdminField label="اسم رسانه">
+                <AdminInput
+                  value={editForm.displayName}
+                  onChange={(event) => setEditForm((prev) => ({ ...prev, displayName: event.target.value }))}
+                  placeholder="اسم قابل فهم برای پنل"
+                />
+              </AdminField>
+              <AdminField label="متن جایگزین">
+                <AdminInput
+                  value={editForm.alt}
+                  onChange={(event) => setEditForm((prev) => ({ ...prev, alt: event.target.value }))}
+                />
+              </AdminField>
+            </div>
+          </div>
+
+          <AdminField label="کاربرد رسانه">
+            <UsageCheckboxes
+              value={editForm.usage}
+              onChange={(usage) => setEditForm((prev) => ({ ...prev, usage }))}
+            />
+          </AdminField>
+
+          <AdminField label="تگ‌ها">
+            <TagChipsInput
+              tags={editForm.tags}
+              draft={editForm.tagDraft}
+              onTagsChange={(tags) => setEditForm((prev) => ({ ...prev, tags }))}
+              onDraftChange={(tagDraft) => setEditForm((prev) => ({ ...prev, tagDraft }))}
+            />
+          </AdminField>
+        </div>
+      </AdminModal>
 
       <AdminConfirmDialog
         open={!!deleteTarget}

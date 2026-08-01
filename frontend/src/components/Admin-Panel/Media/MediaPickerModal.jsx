@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ImageIcon, RefreshCw, Search, X } from "lucide-react";
+import { ImageIcon, PlayCircle, RefreshCw, Search, X } from "lucide-react";
 import apiClient from "@/common/apiClient";
 import backApis from "@/common";
 import { AdminButton, AdminField, AdminInput, AdminModal, AdminSelect } from "@/components/admin-ui";
@@ -109,14 +109,13 @@ export default function MediaPickerModal({
               <AdminInput
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="نام، alt یا tag رسانه"
                 className="pr-9"
               />
             </div>
           </AdminField>
           <AdminField label="کاربرد">
             <AdminSelect value={usageFilter} onChange={(e) => setUsageFilter(e.target.value)}>
-              <option value="">همه تصاویر</option>
+              <option value="">همه رسانه‌ها</option>
               {MEDIA_USAGE_OPTIONS.map((item) => (
                 <option key={item.value} value={item.value}>{item.label}</option>
               ))}
@@ -141,14 +140,21 @@ export default function MediaPickerModal({
                   active ? "border-[color:var(--adm-primary)] ring-2 ring-[color:var(--adm-ring)]" : "border-[color:var(--adm-border)]"
                 )}
               >
-                <div className="aspect-square bg-[var(--adm-surface-2)]">
+                <div className="relative aspect-square bg-[var(--adm-surface-2)]">
                   {url ? (
-                    <img src={url} alt={item?.alt || getMediaDisplayTitle(item)} className="h-full w-full object-cover" loading="lazy" />
+                    item?.kind === "video" ? (
+                      <video src={url} className="h-full w-full object-cover" muted preload="metadata" />
+                    ) : (
+                      <img src={url} alt={item?.alt || getMediaDisplayTitle(item)} className="h-full w-full object-cover" loading="lazy" />
+                    )
                   ) : (
                     <div className="flex h-full items-center justify-center text-[var(--adm-text-muted)]">
-                      <ImageIcon className="h-7 w-7" />
+                      {item?.kind === "video" ? <PlayCircle className="h-7 w-7" /> : <ImageIcon className="h-7 w-7" />}
                     </div>
                   )}
+                  {item?.kind === "video" ? (
+                    <span className="absolute right-2 top-2 rounded-full bg-black/55 px-2 py-1 text-[10px] font-bold text-white">ویدئو</span>
+                  ) : null}
                 </div>
                 <div className="space-y-1 p-2">
                   <p className="line-clamp-1 text-xs font-semibold text-[var(--adm-text)]">{getMediaDisplayTitle(item)}</p>

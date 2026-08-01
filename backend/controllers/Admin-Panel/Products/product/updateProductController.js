@@ -10,9 +10,11 @@ const {
   parseIntegerField,
   validateCurrency,
   normalizeTags,
+  normalizeDiscount,
   normalizeInventory,
   normalizeImages,
   normalizeMedia,
+  normalizeTitleImage,
   shapeProductForResponse,
   validateEnumIfProvided,
   validateOptionalObjectId,
@@ -118,6 +120,14 @@ const updateProduct = async (req, res) => {
       Object.prototype.hasOwnProperty.call(body, "currency")
         ? body.currency
         : existingDoc.currency;
+
+    const effectiveDoubleTitleImage = Object.prototype.hasOwnProperty.call(body, "doubleTitleImage")
+      ? !!body.doubleTitleImage
+      : !!existingDoc.doubleTitleImage;
+
+    const effectiveTitleImage = Object.prototype.hasOwnProperty.call(body, "titleImage")
+      ? body.titleImage
+      : existingDoc.titleImage;
 
     if (isActive) {
       const requiredErr = validateRequired(REQUIRED.create, {
@@ -225,6 +235,19 @@ const updateProduct = async (req, res) => {
     }
 
 
+    //* 🟢 Discount Normalization
+    let normalizedDiscount;
+    try {
+      if (Object.prototype.hasOwnProperty.call(body, "discount")) {
+        normalizedDiscount = normalizeDiscount(body.discount);
+      }
+    } catch (e) {
+      return res
+        .status(400)
+        .json({ success: false, error: true, message: e.message });
+    }
+
+
     //* 🟢 Currency Validation
     let normalizedCurrency;
     if (
@@ -263,6 +286,7 @@ const updateProduct = async (req, res) => {
     //* 🟢 Media Validation
     let normalizedMedia;
     let normalizedImages;
+    let normalizedTitleImage;
 
     try {
       if (Object.prototype.hasOwnProperty.call(body, "media")) {
@@ -270,7 +294,6 @@ const updateProduct = async (req, res) => {
       }
 
       if (Object.prototype.hasOwnProperty.call(body, "images")) {
-
         normalizedImages = normalizeImages(body.images, { required: false });
       }
     } catch (e) {
@@ -279,41 +302,22 @@ const updateProduct = async (req, res) => {
         .json({ success: false, error: true, message: e.message });
     }
 
-
     const finalMedia = Object.prototype.hasOwnProperty.call(body, "media")
       ? normalizedMedia
       : existingDoc.media;
 
-    const finalImages = Object.prototype.hasOwnProperty.call(body, "images")
-      ? normalizedImages
-      : existingDoc.images;
-
-    if (isActive) {
-      const hasMedia = Array.isArray(finalMedia) && finalMedia.length > 0;
-      const hasImages = Array.isArray(finalImages) && finalImages.length > 0;
-
-      if (!hasMedia && !hasImages) {
-        return res.status(400).json({
-          success: false,
-          error: true,
-          message: "برای محصول فعال، حداقل یک رسانه یا تصویر لازم است",
+    try {
+      if (Object.prototype.hasOwnProperty.call(body, "titleImage") || Object.prototype.hasOwnProperty.call(body, "media") || isActive) {
+        normalizedTitleImage = normalizeTitleImage(effectiveTitleImage, {
+          isActive,
+          doubleTitleImage: effectiveDoubleTitleImage,
+          fallbackMedia: finalMedia,
         });
       }
-
-
-      try {
-        if (!Object.prototype.hasOwnProperty.call(body, "media") && hasMedia) {
-
-          normalizeMedia(finalMedia, { required: false, isActive: true });
-        }
-        if (!Object.prototype.hasOwnProperty.call(body, "images") && hasImages) {
-          normalizeImages(finalImages, { required: false });
-        }
-      } catch (e) {
-        return res
-          .status(400)
-          .json({ success: false, error: true, message: e.message });
-      }
+    } catch (e) {
+      return res
+        .status(400)
+        .json({ success: false, error: true, message: e.message });
     }
 
 
@@ -344,6 +348,12 @@ const updateProduct = async (req, res) => {
         ? (typeof body.visible === "boolean" ? body.visible : (typeof existingDoc.visible === "boolean" ? existingDoc.visible : true))
         : false,
     };
+
+    if (Object.prototype.hasOwnProperty.call(body, "doubleTitleImage") || isActive) {
+      payload.doubleTitleImage = effectiveDoubleTitleImage;
+    }
+
+    if (normalizedTitleImage !== undefined) payload.titleImage = normalizedTitleImage;
 
     if (Object.prototype.hasOwnProperty.call(body, "title")) {
       payload.title = typeof body.title === "string" ? body.title.trim() : body.title;
@@ -376,6 +386,7 @@ const updateProduct = async (req, res) => {
     if (normalizedCurrency !== undefined) payload.currency = normalizedCurrency;
     if (Object.prototype.hasOwnProperty.call(body, "compareAt")) payload.compareAt = compareAtInt;
     if (Object.prototype.hasOwnProperty.call(body, "cost")) payload.cost = costInt;
+    if (normalizedDiscount !== undefined) payload.discount = normalizedDiscount;
 
     if (normalizedInventory !== undefined) payload.inventory = normalizedInventory;
     if (normalizedStockStatus) payload.stockStatus = normalizedStockStatus;
