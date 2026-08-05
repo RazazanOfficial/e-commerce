@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import apiClient from "@/common/apiClient";
 import backApis from "@/common";
 import Spinner from "@/components/Spinner";
+import { getProductImages, getPrimaryProductImage } from "@/lib/productMedia";
 
 const formatPrice = (value, currency = "IRT") => {
   const formatted = new Intl.NumberFormat("fa-IR").format(Number(value || 0));
@@ -47,11 +48,8 @@ export default function ProductDetailsPage() {
     };
   }, [slug]);
 
-  const images = useMemo(() => {
-    const list = Array.isArray(product?.images) ? product.images : [];
-    return list.length ? list : [];
-  }, [product]);
-  const primary = images.find((img) => img?.isPrimary) || images[0];
+  const images = useMemo(() => getProductImages(product), [product]);
+  const primary = useMemo(() => getPrimaryProductImage(product), [product]);
 
   if (loading) {
     return (

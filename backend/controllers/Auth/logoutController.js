@@ -1,10 +1,10 @@
 //? 🔵 Required Modules
-const { cookieOptions } = require("../../config/cookieOptions");
+const { cookieClearOptions } = require("../../config/cookieOptions");
 
 //* 🟢 User Logout Controller
 const logoutController = async (req, res) => {
   try {
-    res.clearCookie("token",cookieOptions);
+    res.clearCookie("token", cookieClearOptions);
     res.status(200).json({
       message: "با موفقیت از حساب کاربری خارج شدید",
       success: true,

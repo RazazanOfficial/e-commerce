@@ -396,7 +396,7 @@ const ProductSchema = new Schema(
 //* 🟢 Product Hooks
 const hasMediaRef = (item) => !!(item && (item.key || item.url));
 
-ProductSchema.pre("validate", function (next) {
+ProductSchema.pre("validate", function () {
 
   if (!this.titleImage) this.titleImage = {};
 
@@ -445,7 +445,6 @@ ProductSchema.pre("validate", function (next) {
     }
   }
 
-  next();
 });
 
 

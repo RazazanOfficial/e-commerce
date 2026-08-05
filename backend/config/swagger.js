@@ -517,7 +517,7 @@ Object.assign(swaggerSpec.paths, {
     },
   },
   "/api/logout": {
-    get: {
+    post: {
       tags: ["Auth"],
       summary: "Logout and clear the auth cookie",
       responses: {

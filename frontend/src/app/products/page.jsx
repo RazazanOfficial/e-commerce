@@ -6,16 +6,12 @@ import apiClient from "@/common/apiClient";
 import backApis from "@/common";
 import Spinner from "@/components/Spinner";
 import { Search } from "lucide-react";
+import { getPrimaryProductImage } from "@/lib/productMedia";
 
 const formatPrice = (value, currency = "IRT") => {
   const num = Number(value || 0);
   const formatted = new Intl.NumberFormat("fa-IR").format(num);
   return `${formatted} ${currency}`;
-};
-
-const getPrimaryImage = (product) => {
-  const images = Array.isArray(product?.images) ? product.images : [];
-  return images.find((img) => img?.isPrimary) || images[0] || null;
 };
 
 export default function ProductsPage() {
@@ -96,7 +92,7 @@ export default function ProductsPage() {
             </div>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {products.map((product) => {
-                const primary = getPrimaryImage(product);
+                const primary = getPrimaryProductImage(product);
                 return (
                   <Link
                     key={product._id || product.slug}

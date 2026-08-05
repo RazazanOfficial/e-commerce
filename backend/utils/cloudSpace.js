@@ -1,6 +1,13 @@
 //? 🔵 Required Modules
 const path = require("path");
-const AWS = require("aws-sdk");
+const {
+  DeleteObjectCommand,
+  HeadObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+} = require("@aws-sdk/client-s3");
+const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 
 
 //* 🟢 Environment Utilities
@@ -40,17 +47,11 @@ function getS3Client() {
   const secretAccessKey = mustEnv("CLOUD_SPACE_SECRET_KEY");
 
   const endpointUrl = normalizeEndpointUrl(endpointRaw);
-  const endpoint = new AWS.Endpoint(endpointUrl);
-
-  return new AWS.S3({
-    endpoint,
-    accessKeyId,
-    secretAccessKey,
-
+  return new S3Client({
+    endpoint: endpointUrl,
+    credentials: { accessKeyId, secretAccessKey },
     region: process.env.CLOUD_SPACE_REGION || "us-west-2",
-    signatureVersion: "v4",
-
-    s3ForcePathStyle: parseBoolEnv("CLOUD_SPACE_FORCE_PATH_STYLE", true),
+    forcePathStyle: parseBoolEnv("CLOUD_SPACE_FORCE_PATH_STYLE", true),
   });
 }
 
@@ -159,7 +160,7 @@ function generateObjectKey({ mimeType, prefix = "", originalName, fileName }) {
 
 
 //* 🟢 Presigned Upload Utility
-function createPresignedPut({
+async function createPresignedPut({
   key,
   mimeType,
   expiresInSec = 300,
@@ -173,7 +174,6 @@ function createPresignedPut({
   const params = {
     Bucket: bucket,
     Key: key,
-    Expires: expiresInSec,
   };
 
   if (signContentType && mimeType) params.ContentType = mimeType;
@@ -182,13 +182,15 @@ function createPresignedPut({
   if (signCacheControl && cacheControl) params.CacheControl = cacheControl;
   if (process.env.CLOUD_SPACE_OBJECT_ACL) params.ACL = process.env.CLOUD_SPACE_OBJECT_ACL;
 
-  return new Promise((resolve, reject) => {
-    s3.getSignedUrl("putObject", params, (err, url) => {
-      if (err) return reject(err);
-      resolve(url);
-    });
-  });
+  return getSignedUrl(s3, new PutObjectCommand(params), { expiresIn: expiresInSec });
 }
+
+const getHttpStatusCode = (error) => error?.$metadata?.httpStatusCode || error?.statusCode;
+
+const isNotFoundError = (error) => {
+  const code = error?.code || error?.name;
+  return code === "NotFound" || code === "NoSuchKey" || getHttpStatusCode(error) === 404;
+};
 
 
 //* 🟢 Cloud Object Operations
@@ -197,12 +199,11 @@ async function headObject({ key }) {
   const s3 = getS3Client();
 
   try {
-    const meta = await s3.headObject({ Bucket: bucket, Key: key }).promise();
+    const meta = await s3.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
     return meta;
   } catch (err) {
 
-    const code = err?.code || err?.name;
-    if (code === "NotFound" || code === "NoSuchKey" || err?.statusCode === 404) {
+    if (isNotFoundError(err)) {
       const e = new Error("فایل روی فضای ابری یافت نشد (upload انجام نشده یا key اشتباه است)");
       e.statusCode = 400;
       throw e;
@@ -217,11 +218,10 @@ async function deleteObject({ key }) {
   const s3 = getS3Client();
 
   try {
-    await s3.deleteObject({ Bucket: bucket, Key: key }).promise();
+    await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
     return { ok: true };
   } catch (err) {
-    const code = err?.code || err?.name;
-    if (code === "NotFound" || code === "NoSuchKey" || err?.statusCode === 404) {
+    if (isNotFoundError(err)) {
       return { ok: true, notFound: true };
     }
     throw err;
@@ -251,7 +251,7 @@ async function listObjects({
   if (continuationToken) params.ContinuationToken = String(continuationToken);
   if (startAfter) params.StartAfter = String(startAfter);
 
-  const resp = await s3.listObjectsV2(params).promise();
+  const resp = await s3.send(new ListObjectsV2Command(params));
 
   const items = Array.isArray(resp?.Contents)
     ? resp.Contents.map((o) => ({

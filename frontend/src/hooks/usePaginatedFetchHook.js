@@ -15,8 +15,9 @@ const usePaginatedFetch = (url, queryParams = {}) => {
     const start = Date.now();
 
     try {
+      const stableQueryParams = JSON.parse(queryKey);
       const res = await apiClient.get(url, {
-        params: { page, limit: 10, ...(queryParams || {}) },
+        params: { page, limit: 10, ...stableQueryParams },
       });
 
       setData(res.data.data || []);

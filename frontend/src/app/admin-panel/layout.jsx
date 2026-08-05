@@ -185,7 +185,7 @@ export default function AdminPanelLayout({ children }) {
             <aside
               className={`${
                 sidebarOpen ? "flex" : "hidden"
-              } xl:flex xl:w-64 lg:w-60 flex-col fixed inset-y-0 right-0 transition duration-300 ease-in-out z-30 h-full
+              } xl:flex xl:w-64 lg:w-60 flex-col fixed inset-y-0 right-0 transition duration-300 ease-in-out z-0 h-full
               bg-[var(--adm-surface)] border-l border-[color:var(--adm-border)] shadow-[0_20px_60px_var(--adm-shadow)]`}
             >
               <div className="p-4 sm:p-5 pt-14 sm:pt-16">

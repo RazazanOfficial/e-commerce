@@ -12,7 +12,7 @@ const backApis = {
   loginRequestCode: { url: `${backDomain}/api/login/request-code`, method: "POST" },
   loginVerifyCode: { url: `${backDomain}/api/login/verify-code`, method: "POST" },
   getUserInfo: { url: `${backDomain}/api/user-details`, method: "GET" },
-  logOut: { url: `${backDomain}/api/logout`, method: "GET" },
+  logOut: { url: `${backDomain}/api/logout`, method: "POST" },
 
 
   //? 🔵 Storefront Endpoints

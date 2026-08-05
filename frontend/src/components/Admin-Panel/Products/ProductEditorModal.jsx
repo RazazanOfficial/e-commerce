@@ -411,8 +411,6 @@ export default function ProductEditorModal({
   const [currencyLoading, setCurrencyLoading] = useState(false);
   const [currencyError, setCurrencyError] = useState("");
 
-  const [draftMedia, setDraftMedia] = useState({ type: "image", url: "", alt: "" });
-  const [editingMediaIndex, setEditingMediaIndex] = useState(null);
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
@@ -526,8 +524,6 @@ export default function ProductEditorModal({
 
     if (!isEdit) {
       setForm(emptyProduct());
-      setDraftMedia({ type: "image", url: "", alt: "" });
-      setEditingMediaIndex(null);
       setUploadingMedia(false);
       setUploadProgress(0);
       return;
@@ -588,8 +584,6 @@ export default function ProductEditorModal({
           media: normalizedMedia.map((item) => ({ ...item, isPrimary: undefined })),
         }));
 
-        setDraftMedia({ type: "image", url: "", alt: "" });
-        setEditingMediaIndex(null);
         setUploadingMedia(false);
         setUploadProgress(0);
       } catch (err) {
@@ -676,7 +670,7 @@ export default function ProductEditorModal({
           e.media = "برای هر رسانه گالری، آدرس یا key الزامی است";
           break;
         }
-        if ((getMediaType(it) === "image" || getMediaType(it) === "gif") && !String(it?.alt || "").trim()) {
+        if (isActive && (getMediaType(it) === "image" || getMediaType(it) === "gif") && !String(it?.alt || "").trim()) {
           e.media = "برای هر تصویر گالری، متن جایگزین الزامی است";
           break;
         }
@@ -850,7 +844,7 @@ export default function ProductEditorModal({
         file,
         usage: ["products"],
         title: form.title || nameWithoutExt,
-        alt: draftMedia.alt || form.title || nameWithoutExt,
+        alt: form.title || nameWithoutExt,
         kind: isVideo ? "video" : "image",
         onProgress: setUploadProgress,
       });
@@ -862,7 +856,7 @@ export default function ProductEditorModal({
         type: isVideo ? "video" : "image",
         key: media?.key,
         url: publicUrl,
-        alt: draftMedia.alt || form.title || media?.alt || media?.title || nameWithoutExt,
+        alt: form.title || media?.alt || media?.title || nameWithoutExt,
       };
 
       if (target === "title-main") {
@@ -872,8 +866,8 @@ export default function ProductEditorModal({
         setTitleImageSlot("second", nextMedia);
         toast.success("تصویر دوم کارت محصول آپلود و انتخاب شد");
       } else {
-        setDraftMedia(nextMedia);
-        toast.success("رسانه در کتابخانه آپلود شد؛ حالا می‌توانید آن را به گالری اضافه کنید");
+        addMediaToGallery(nextMedia);
+        toast.success("رسانه آپلود و به گالری اضافه شد");
       }
     } catch (err) {
       console.error(err);
@@ -930,8 +924,11 @@ export default function ProductEditorModal({
       setField("seoShareImage", picked);
       toast.success("تصویر اشتراک‌گذاری انتخاب شد");
     } else {
-      setDraftMedia(picked);
-      toast.success("رسانه از کتابخانه انتخاب شد");
+      if (addMediaToGallery(picked)) {
+        toast.success("رسانه به گالری اضافه شد");
+      } else {
+        toast.info("این رسانه قبلاً در گالری وجود دارد");
+      }
     }
   };
 
@@ -940,62 +937,32 @@ export default function ProductEditorModal({
     setMediaPickerOpen(true);
   };
 
-  const addOrUpdateMedia = () => {
-    const url = String(draftMedia.url || "").trim();
-    const key = String(draftMedia.key || "").trim();
-    const alt = String(draftMedia.alt || "").trim();
-    const type = getMediaType(draftMedia);
+  const addMediaToGallery = (item) => {
+    if (!hasMediaRef(item)) return false;
 
-    if (!url && !key) {
-      toast.error("آدرس یا key رسانه الزامی است");
-      return;
-    }
-    if ((type === "image" || type === "gif") && !alt) {
-      toast.error("متن جایگزین تصویر الزامی است");
-      return;
-    }
+    const identity = String(item?.key || item?.url || item?.publicUrl || "").trim();
+    const exists = (Array.isArray(form.media) ? form.media : []).some(
+      (current) => String(current?.key || current?.url || current?.publicUrl || "").trim() === identity
+    );
+    if (identity && exists) return false;
 
     setForm((prev) => {
-      const media = Array.isArray(prev.media) ? [...prev.media] : [];
-      const nextItem = {
-        ...draftMedia,
-        type,
-        url,
-        key: key || undefined,
-        alt,
-        order: editingMediaIndex !== null ? (media[editingMediaIndex]?.order ?? editingMediaIndex) : media.length,
+      const media = Array.isArray(prev.media) ? prev.media : [];
+      return {
+        ...prev,
+        media: [...media, { ...item, type: getMediaType(item), order: media.length }],
       };
-
-      if (editingMediaIndex !== null && editingMediaIndex >= 0) {
-        media[editingMediaIndex] = { ...media[editingMediaIndex], ...nextItem };
-      } else {
-        media.push(nextItem);
-      }
-
-      return { ...prev, media: media.map((item, index) => ({ ...item, order: index })) };
     });
-
-    setDraftMedia({ type: "image", url: "", alt: "" });
-    setEditingMediaIndex(null);
     setErrors((prev) => ({ ...prev, media: undefined }));
+    return true;
   };
 
-  const startEditMedia = (idx) => {
-    const item = form.media?.[idx];
-    if (!item) return;
-    setEditingMediaIndex(idx);
-    setDraftMedia({ ...item, type: getMediaType(item), url: item.url || "", alt: item.alt || "" });
-  };
-
-  const cancelEditMedia = () => {
-    setEditingMediaIndex(null);
-    setDraftMedia({ type: "image", url: "", alt: "" });
-  };
-
-  const setPrimaryMedia = (idx) => {
+  const changeMediaAlt = (idx, alt) => {
     setForm((prev) => ({
       ...prev,
-      media: prev.media.map((item, i) => ({ ...item, isPrimary: i === idx })),
+      media: (Array.isArray(prev.media) ? prev.media : []).map((item, index) =>
+        index === idx ? { ...item, alt } : item
+      ),
     }));
     setErrors((prev) => ({ ...prev, media: undefined }));
   };
@@ -1313,8 +1280,7 @@ export default function ProductEditorModal({
                 media={form.media}
                 titleImage={form.titleImage}
                 doubleTitleImage={form.doubleTitleImage}
-                draftMedia={draftMedia}
-                editingMediaIndex={editingMediaIndex}
+                isActive={isActiveProduct}
                 uploadingMedia={uploadingMedia}
                 uploadProgress={uploadProgress}
                 error={errors.media}
@@ -1329,10 +1295,7 @@ export default function ProductEditorModal({
                   setField("doubleTitleImage", checked);
                   if (!checked) removeTitleImageSlot("second");
                 }}
-                onChangeDraft={(next) => setDraftMedia((prev) => ({ ...prev, ...next }))}
-                onCancelEdit={cancelEditMedia}
-                onAddOrUpdate={addOrUpdateMedia}
-                onStartEdit={startEditMedia}
+                onChangeMediaAlt={changeMediaAlt}
                 onRemove={removeMedia}
               />
             </>

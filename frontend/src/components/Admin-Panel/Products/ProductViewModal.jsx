@@ -11,6 +11,7 @@ import {
 } from "@/components/admin-ui";
 import backApis from "@/common";
 import ProductStatusBadge from "./ProductStatusBadge";
+import { getProductImages } from "@/lib/productMedia";
 
 const formatPrice = (price, currency) => {
   const p = Number(price);
@@ -45,7 +46,7 @@ export default function ProductViewModal({ open, onClose, productId }) {
     })();
   }, [open, productId]);
 
-  const images = Array.isArray(product?.images) ? product.images : [];
+  const images = getProductImages(product);
 
   return (
     <AdminModal

@@ -3,6 +3,7 @@
 import { Eye, Pencil, Archive, RotateCcw, Trash2 } from "lucide-react";
 import { AdminCard, AdminCardContent, AdminIconButton } from "@/components/admin-ui";
 import ProductStatusBadge from "./ProductStatusBadge";
+import { getPrimaryProductImage } from "@/lib/productMedia";
 
 const formatPrice = (price, currency) => {
   const p = Number(price);
@@ -29,9 +30,7 @@ export default function ProductCard({
   const status = (product?.status || "DRAFT").toUpperCase();
   const isArchived = status === "ARCHIVED";
 
-  const primaryImage = Array.isArray(product?.images)
-    ? product.images.find((i) => i?.isPrimary) || product.images[0]
-    : null;
+  const primaryImage = getPrimaryProductImage(product);
 
   return (
     <AdminCard elevated className="overflow-hidden">
