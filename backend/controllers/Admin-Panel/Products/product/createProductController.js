@@ -25,6 +25,8 @@ const {
   normalizeShipping,
   normalizeOptions,
   normalizeVariants,
+  normalizeSpecifications,
+  normalizeExpertReview,
 } = require("./productHelpers");
 
 //* 🟢 Create Product Controller
@@ -33,8 +35,9 @@ const createProduct = async (req, res) => {
     let {
       title,
       slug,
-      shortDescription,
       overviewHtml,
+      specifications,
+      expertReview,
       categoryId,
       brandId,
       tags,
@@ -101,7 +104,6 @@ const createProduct = async (req, res) => {
       const requiredErr = validateRequired(REQUIRED.create, {
         title,
         slug,
-        shortDescription,
         categoryId,
         price,
         currency,
@@ -276,11 +278,12 @@ const createProduct = async (req, res) => {
       isActive ? (typeof visible === "boolean" ? visible : true) : false;
 
     if (typeof title === "string") title = title.trim();
-    if (typeof shortDescription === "string") shortDescription = shortDescription.trim();
     if (typeof overviewHtml !== "string") overviewHtml = "";
 
     const normalizedOptions = normalizeOptions(options);
     const normalizedVariants = normalizeVariants(variants);
+    const normalizedSpecifications = normalizeSpecifications(specifications);
+    const normalizedExpertReview = normalizeExpertReview(expertReview);
     const normalizedTechSpecs = normalizeTechSpecs(techSpecs);
     const normalizedFaqs = normalizeFaqs(faqs);
     const normalizedAttributes = normalizeAttributes(attributes);
@@ -309,8 +312,9 @@ const createProduct = async (req, res) => {
 
     if (title !== undefined) payload.title = title;
     if (normalizedSlug !== undefined) payload.slug = normalizedSlug;
-    if (shortDescription !== undefined) payload.shortDescription = shortDescription;
     if (overviewHtml !== undefined) payload.overviewHtml = overviewHtml;
+    if (normalizedSpecifications !== undefined) payload.specifications = normalizedSpecifications;
+    if (normalizedExpertReview !== undefined) payload.expertReview = normalizedExpertReview;
     if (normalizedFaqs !== undefined) payload.faqs = normalizedFaqs;
 
     if (categoryId !== undefined && categoryId !== null && categoryId !== "") {

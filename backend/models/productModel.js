@@ -53,6 +53,30 @@ const TechSpecSectionSchema = new Schema(
   { _id: false }
 );
 
+const ProductSpecificationSchema = new Schema(
+  {
+    label: { type: String, required: true, trim: true, maxlength: 120 },
+    valueType: {
+      type: String,
+      enum: ["text", "boolean"],
+      default: "text",
+    },
+    textValue: { type: String, trim: true, maxlength: 500, default: "" },
+    booleanValue: { type: Boolean, default: false },
+    order: { type: Number, min: 0, default: 0, validate: { validator: (value) => value == null || Number.isInteger(value) } },
+  },
+  { _id: false }
+);
+
+const ProductReviewSchema = new Schema(
+  {
+    content: { type: Schema.Types.Mixed, default: () => ({ type: "doc", content: [] }) },
+    plainText: { type: String, default: "", maxlength: 120000 },
+    schemaVersion: { type: Number, default: 1, min: 1 },
+  },
+  { _id: false }
+);
+
 
 const MediaImageSchema = new Schema(
   {
@@ -205,14 +229,10 @@ const ProductSchema = new Schema(
         message: "اسلاگ محصول نامعتبر است",
       },
     },
-    shortDescription: {
-      type: String,
-      required: requiredIfActive,
-      maxlength: 160,
-      trim: true,
-    },
-
     overviewHtml: { type: String, default: "" },
+
+    specifications: { type: [ProductSpecificationSchema], default: [] },
+    expertReview: { type: ProductReviewSchema, default: () => ({}) },
 
     categoryId: {
       type: ObjectId,
@@ -460,11 +480,16 @@ ProductSchema.index({ tags: 1 });
 ProductSchema.index(
   {
     title: "text",
-    shortDescription: "text",
+    "expertReview.plainText": "text",
+    "specifications.label": "text",
+    "specifications.textValue": "text",
     "attributes.key": "text",
     "attributes.value": "text",
   },
-  { weights: { title: 5, shortDescription: 3 } }
+  {
+    name: "product_search_text",
+    weights: { title: 5, "expertReview.plainText": 3, "specifications.label": 2 },
+  }
 );
 
 

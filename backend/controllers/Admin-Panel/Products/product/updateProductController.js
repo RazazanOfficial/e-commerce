@@ -27,6 +27,8 @@ const {
   normalizeShipping,
   normalizeOptions,
   normalizeVariants,
+  normalizeSpecifications,
+  normalizeExpertReview,
 } = require("./productHelpers");
 
 //* 🟢 Update Product Controller
@@ -101,11 +103,6 @@ const updateProduct = async (req, res) => {
         ? body.slug
         : existingDoc.slug;
 
-    const effectiveShortDescription =
-      Object.prototype.hasOwnProperty.call(body, "shortDescription")
-        ? body.shortDescription
-        : existingDoc.shortDescription;
-
     const effectiveCategoryId =
       Object.prototype.hasOwnProperty.call(body, "categoryId")
         ? body.categoryId
@@ -133,7 +130,6 @@ const updateProduct = async (req, res) => {
       const requiredErr = validateRequired(REQUIRED.create, {
         title: effectiveTitle,
         slug: effectiveSlug,
-        shortDescription: effectiveShortDescription,
         categoryId: effectiveCategoryId,
         price: effectivePrice,
         currency: effectiveCurrency,
@@ -361,13 +357,6 @@ const updateProduct = async (req, res) => {
 
     if (normalizedSlug !== undefined) payload.slug = normalizedSlug;
 
-    if (Object.prototype.hasOwnProperty.call(body, "shortDescription")) {
-      payload.shortDescription =
-        typeof body.shortDescription === "string"
-          ? body.shortDescription.trim()
-          : body.shortDescription;
-    }
-
     if (Object.prototype.hasOwnProperty.call(body, "overviewHtml")) {
       payload.overviewHtml = typeof body.overviewHtml === "string" ? body.overviewHtml : "";
     }
@@ -406,6 +395,8 @@ const updateProduct = async (req, res) => {
 
     if (Object.prototype.hasOwnProperty.call(body, "options")) payload.options = normalizeOptions(body.options);
     if (Object.prototype.hasOwnProperty.call(body, "variants")) payload.variants = normalizeVariants(body.variants);
+    if (Object.prototype.hasOwnProperty.call(body, "specifications")) payload.specifications = normalizeSpecifications(body.specifications);
+    if (Object.prototype.hasOwnProperty.call(body, "expertReview")) payload.expertReview = normalizeExpertReview(body.expertReview);
     if (Object.prototype.hasOwnProperty.call(body, "media")) payload.media = normalizedMedia;
     if (Object.prototype.hasOwnProperty.call(body, "images")) payload.images = normalizedImages;
 

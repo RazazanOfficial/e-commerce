@@ -11,7 +11,6 @@ const REQUIRED = {
   create: {
     title: "عنوان محصول الزامی است",
     slug: "اسلاگ (slug) محصول الزامی است",
-    shortDescription: "توضیح کوتاه الزامی است",
     categoryId: "شناسه دسته‌بندی الزامی است",
     price: "قیمت محصول الزامی است",
     currency: "واحد پول محصول الزامی است",
@@ -22,8 +21,9 @@ const REQUIRED = {
 const ALLOWED_UPDATE_FIELDS = new Set([
   "title",
   "slug",
-  "shortDescription",
   "overviewHtml",
+  "specifications",
+  "expertReview",
   "categoryId",
   "brandId",
   "tags",
@@ -260,6 +260,190 @@ const PRODUCT_HTML_SANITIZE_OPTIONS = {
 const sanitizeProductOverviewHtml = (html) => {
   if (typeof html !== "string" || !html.trim()) return "";
   return sanitizeHtml(html, PRODUCT_HTML_SANITIZE_OPTIONS);
+};
+
+const EMPTY_TIPTAP_DOCUMENT = Object.freeze({ type: "doc", content: [] });
+const TIPTAP_NODE_TYPES = new Set([
+  "doc", "paragraph", "text", "heading", "bulletList", "orderedList",
+  "listItem", "blockquote", "codeBlock", "hardBreak", "horizontalRule",
+  "image", "table", "tableRow", "tableHeader", "tableCell",
+]);
+const TIPTAP_MARK_TYPES = new Set([
+  "bold", "italic", "underline", "strike", "code", "link", "textStyle", "highlight",
+]);
+const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+const TEXT_ALIGNMENTS = new Set(["left", "right", "center", "justify"]);
+
+const safeRichTextUrl = (value, { image = false } = {}) => {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw);
+    const protocols = image ? new Set(["http:", "https:"]) : new Set(["http:", "https:", "mailto:"]);
+    return protocols.has(parsed.protocol) ? parsed.toString() : "";
+  } catch {
+    return "";
+  }
+};
+
+const normalizeTiptapMark = (mark) => {
+  if (!mark || typeof mark !== "object" || !TIPTAP_MARK_TYPES.has(mark.type)) return null;
+  const out = { type: mark.type };
+  if (mark.type === "link") {
+    const href = safeRichTextUrl(mark?.attrs?.href);
+    if (!href) return null;
+    out.attrs = {
+      href,
+      target: mark?.attrs?.target === "_blank" ? "_blank" : null,
+      rel: "noopener noreferrer nofollow",
+    };
+  }
+  if (mark.type === "textStyle") {
+    const color = String(mark?.attrs?.color || "").trim();
+    if (HEX_COLOR.test(color)) out.attrs = { color };
+  }
+  if (mark.type === "highlight") {
+    const color = String(mark?.attrs?.color || "").trim();
+    if (HEX_COLOR.test(color)) out.attrs = { color };
+  }
+  return out;
+};
+
+const normalizeExpertReview = (review) => {
+  const source = review?.content?.type === "doc" ? review.content : review;
+  if (source === null || source === undefined || source === "") {
+    return { content: { ...EMPTY_TIPTAP_DOCUMENT }, plainText: "", schemaVersion: 1 };
+  }
+  if (!source || typeof source !== "object" || source.type !== "doc") {
+    const err = new Error("ساختار بررسی تخصصی نامعتبر است");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  let nodeCount = 0;
+  let characterCount = 0;
+  const plainParts = [];
+
+  const walk = (node, depth = 0) => {
+    nodeCount += 1;
+    if (depth > 24 || nodeCount > 5000) {
+      const err = new Error("حجم یا عمق بررسی تخصصی بیشتر از حد مجاز است");
+      err.statusCode = 400;
+      throw err;
+    }
+    if (!node || typeof node !== "object" || !TIPTAP_NODE_TYPES.has(node.type)) {
+      const err = new Error("بررسی تخصصی شامل المان غیرمجاز است");
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const out = { type: node.type };
+    if (node.type === "text") {
+      const value = String(node.text || "");
+      characterCount += value.length;
+      if (characterCount > 120000) {
+        const err = new Error("متن بررسی تخصصی بیشتر از حد مجاز است");
+        err.statusCode = 400;
+        throw err;
+      }
+      out.text = value;
+      plainParts.push(value);
+      if (Array.isArray(node.marks)) {
+        const marks = node.marks.map(normalizeTiptapMark).filter(Boolean);
+        if (marks.length) out.marks = marks;
+      }
+      return out;
+    }
+
+    if (node.type === "heading") {
+      const level = Number(node?.attrs?.level);
+      out.attrs = { level: Number.isInteger(level) && level >= 1 && level <= 6 ? level : 2 };
+    }
+    if (["paragraph", "heading"].includes(node.type)) {
+      const textAlign = String(node?.attrs?.textAlign || "");
+      out.attrs = { ...(out.attrs || {}), textAlign: TEXT_ALIGNMENTS.has(textAlign) ? textAlign : null };
+    }
+    if (node.type === "orderedList") {
+      const start = Number(node?.attrs?.start);
+      out.attrs = { start: Number.isInteger(start) && start > 0 ? start : 1 };
+    }
+    if (["tableCell", "tableHeader"].includes(node.type)) {
+      const colspan = Number(node?.attrs?.colspan);
+      const rowspan = Number(node?.attrs?.rowspan);
+      out.attrs = {
+        colspan: Number.isInteger(colspan) && colspan > 0 && colspan <= 20 ? colspan : 1,
+        rowspan: Number.isInteger(rowspan) && rowspan > 0 && rowspan <= 100 ? rowspan : 1,
+      };
+    }
+    if (node.type === "image") {
+      const src = safeRichTextUrl(node?.attrs?.src, { image: true });
+      if (!src) {
+        const err = new Error("آدرس تصویر داخل بررسی تخصصی نامعتبر است");
+        err.statusCode = 400;
+        throw err;
+      }
+      out.attrs = {
+        src,
+        alt: String(node?.attrs?.alt || "").trim().slice(0, 160),
+        title: String(node?.attrs?.title || "").trim().slice(0, 160),
+      };
+    }
+
+    if (Array.isArray(node.content)) {
+      out.content = node.content.map((child) => walk(child, depth + 1));
+    }
+    if (["paragraph", "heading", "listItem", "blockquote", "codeBlock", "tableRow"].includes(node.type)) {
+      plainParts.push("\n");
+    }
+    return out;
+  };
+
+  const content = walk(source);
+  const plainText = plainParts.join("").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  return { content, plainText, schemaVersion: 1 };
+};
+
+const normalizeSpecifications = (specifications) => {
+  if (specifications === null) return [];
+  if (!Array.isArray(specifications)) return undefined;
+  if (specifications.length > 200) {
+    const err = new Error("حداکثر ۲۰۰ مشخصه برای هر محصول مجاز است");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  return specifications.map((item, index) => {
+    if (!item || typeof item !== "object") {
+      const err = new Error(`مشخصه ردیف ${index + 1} نامعتبر است`);
+      err.statusCode = 400;
+      throw err;
+    }
+    const label = String(item.label || "").trim();
+    const valueType = item.valueType === "boolean" ? "boolean" : "text";
+    const textValue = valueType === "text" ? String(item.textValue ?? item.value ?? "").trim() : "";
+    if (!label) {
+      const err = new Error(`نام ویژگی در ردیف ${index + 1} الزامی است`);
+      err.statusCode = 400;
+      throw err;
+    }
+    if (label.length > 120 || textValue.length > 500) {
+      const err = new Error(`طول متن مشخصه ردیف ${index + 1} بیشتر از حد مجاز است`);
+      err.statusCode = 400;
+      throw err;
+    }
+    if (valueType === "text" && !textValue) {
+      const err = new Error(`مقدار ویژگی در ردیف ${index + 1} الزامی است`);
+      err.statusCode = 400;
+      throw err;
+    }
+    return {
+      label,
+      valueType,
+      textValue,
+      booleanValue: valueType === "boolean" ? (item.booleanValue === true || item.booleanValue === "true") : false,
+      order: index,
+    };
+  });
 };
 
 const validateCurrency = async (currency) => {
@@ -679,6 +863,8 @@ const shapeProductForResponse = (p) => {
   }
 
   shaped.overviewHtml = sanitizeProductOverviewHtml(shaped.overviewHtml);
+  shaped.reviewExcerpt = String(shaped?.expertReview?.plainText || "").trim().slice(0, 240);
+  delete shaped.shortDescription;
 
   return shaped;
 };
@@ -942,5 +1128,7 @@ module.exports = {
   normalizeSeo,
   normalizeShipping,
   normalizeOptions,
-  normalizeVariants
+  normalizeVariants,
+  normalizeSpecifications,
+  normalizeExpertReview,
 };

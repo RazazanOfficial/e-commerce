@@ -30,7 +30,7 @@ export async function generateMetadata({ params }) {
   }
 
   const title = product?.seo?.title || product.title;
-  const description = product?.seo?.description || product.shortDescription;
+  const description = product?.seo?.description || product?.reviewExcerpt || product.title;
   const shareImage = getMediaUrl(product?.seo?.shareImage) || getMediaUrl(product?.titleImage?.main) || String(product?.primaryMediaUrl || "").trim();
   const images = shareImage ? [{ url: shareImage, alt: product?.seo?.shareImage?.alt || product?.titleImage?.main?.alt || product.title }] : [];
 

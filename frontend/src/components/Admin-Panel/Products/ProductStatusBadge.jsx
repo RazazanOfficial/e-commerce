@@ -16,7 +16,7 @@ export default function ProductStatusBadge({ status, visible }) {
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 rounded-2xl border border-white/25 bg-slate-950/70 p-1.5 shadow-lg backdrop-blur-md">
       <AdminBadge variant={variant}>{label}</AdminBadge>
       {typeof visible === "boolean" ? (
         <AdminBadge variant={visible ? "info" : "error"}>

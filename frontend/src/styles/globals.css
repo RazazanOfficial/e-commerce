@@ -50,6 +50,90 @@ body {
   direction: rtl;
 }
 
+.product-rich-editor > * + *,
+.product-rich-output > * + * {
+  margin-top: 1rem;
+}
+
+.product-rich-editor p,
+.product-rich-output p {
+  line-height: 2;
+}
+
+.product-rich-editor h1,
+.product-rich-output h1 { font-size: 2rem; font-weight: 900; line-height: 1.5; }
+.product-rich-editor h2,
+.product-rich-output h2 { font-size: 1.65rem; font-weight: 900; line-height: 1.55; }
+.product-rich-editor h3,
+.product-rich-output h3 { font-size: 1.35rem; font-weight: 850; line-height: 1.65; }
+.product-rich-editor h4,
+.product-rich-output h4 { font-size: 1.15rem; font-weight: 800; line-height: 1.75; }
+.product-rich-editor h5,
+.product-rich-output h5 { font-size: 1rem; font-weight: 800; line-height: 1.8; }
+.product-rich-editor h6,
+.product-rich-output h6 { font-size: .9rem; font-weight: 800; line-height: 1.8; }
+
+.product-rich-editor ul,
+.product-rich-output ul { list-style: disc; padding-right: 1.5rem; }
+.product-rich-editor ol,
+.product-rich-output ol { list-style: decimal; padding-right: 1.5rem; }
+.product-rich-editor li,
+.product-rich-output li { margin-top: .4rem; line-height: 1.9; }
+
+.product-rich-editor blockquote,
+.product-rich-output blockquote {
+  border-right: 4px solid #3b82f6;
+  background: #eff6ff;
+  border-radius: 1rem;
+  padding: 1rem 1.25rem;
+  color: #334155;
+}
+
+.product-rich-editor pre,
+.product-rich-output pre {
+  overflow-x: auto;
+  direction: ltr;
+  text-align: left;
+  border-radius: 1rem;
+  background: #0f172a;
+  padding: 1rem;
+  color: #e2e8f0;
+}
+
+.product-rich-editor hr,
+.product-rich-output hr { border: 0; border-top: 1px solid #cbd5e1; margin: 1.5rem 0; }
+
+.product-rich-editor a,
+.product-rich-output a { color: #2563eb; text-decoration: underline; text-underline-offset: 3px; }
+
+.product-rich-editor table,
+.product-rich-output table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.product-rich-editor th,
+.product-rich-editor td,
+.product-rich-output th,
+.product-rich-output td { border: 1px solid #cbd5e1; padding: .7rem; vertical-align: top; }
+.product-rich-editor th,
+.product-rich-output th { background: #f1f5f9; font-weight: 800; }
+
+.product-rich-editor img {
+  display: block;
+  max-height: 620px;
+  max-width: 100%;
+  width: auto;
+  margin: 1.25rem auto;
+  border-radius: 1rem;
+  object-fit: contain;
+}
+
+.product-rich-editor .ProseMirror-selectednode { outline: 3px solid #3b82f6; outline-offset: 3px; }
+.product-rich-editor p.is-editor-empty:first-child::before {
+  color: #94a3b8;
+  content: attr(data-placeholder);
+  float: right;
+  height: 0;
+  pointer-events: none;
+}
+
 @media (max-width: 768px) {
   .responsive-table {
     width: calc(100% - 8vw) !important;

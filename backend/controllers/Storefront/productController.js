@@ -37,7 +37,9 @@ const buildPublicProductFilter = async (query = {}) => {
     and.push({
       $or: [
         { title: regex },
-        { shortDescription: regex },
+        { "expertReview.plainText": regex },
+        { "specifications.label": regex },
+        { "specifications.textValue": regex },
         { slug: regex },
         { tags: regex },
         { "attributes.key": regex },
@@ -66,6 +68,7 @@ const getPublicProducts = async (req, res) => {
 
     const [items, total] = await Promise.all([
       Product.find(filter)
+        .select("-expertReview.content")
         .sort(sortBy)
         .skip((page - 1) * limit)
         .limit(limit)

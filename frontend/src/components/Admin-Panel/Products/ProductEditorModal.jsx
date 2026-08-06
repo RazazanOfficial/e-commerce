@@ -1,7 +1,7 @@
 "use client";
 
 //? 🔵 Required Modules
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import apiClient from "@/common/apiClient";
 import { toast } from "react-toastify";
 import {
@@ -18,6 +18,9 @@ import ProductMediaEditor from "./ProductMediaEditor";
 import MediaPickerModal from "@/components/Admin-Panel/Media/MediaPickerModal";
 import FieldHelpLabel from "@/components/Admin-Panel/Shared/FieldHelpLabel";
 import { uploadAdminMedia } from "@/lib/adminMedia";
+import ProductSpecificationsEditor from "./ProductSpecificationsEditor";
+import ProductReviewEditor from "./ProductReviewEditor";
+import { EMPTY_TIPTAP_DOCUMENT, extractReviewPlainText, normalizeReviewContent, normalizeSpecificationsForForm } from "@/lib/productContent";
 
 //* 🟢 Editor Constants
 const TABS = [
@@ -25,13 +28,14 @@ const TABS = [
   { id: "pricing", label: "قیمت‌گذاری" },
   { id: "inventory", label: "موجودی" },
   { id: "media", label: "رسانه" },
+  { id: "specifications", label: "مشخصات" },
+  { id: "review", label: "بررسی تخصصی" },
   { id: "seo", label: "نمایش در گوگل" },
 ];
 
 const ERROR_TAB_BY_FIELD = {
   title: "basic",
   slug: "basic",
-  shortDescription: "basic",
   categoryId: "basic",
   currency: "pricing",
   price: "pricing",
@@ -42,12 +46,12 @@ const ERROR_TAB_BY_FIELD = {
   titleImage: "media",
   titleImageSecond: "media",
   media: "media",
+  specifications: "specifications",
 };
 
 const FIELD_HELP = {
   title: "نام اصلی محصول که در پنل و صفحه محصول نمایش داده می‌شود.",
   slug: "آدرس یکتای محصول در سایت. فقط حروف انگلیسی، عدد و خط تیره مجاز است.",
-  shortDescription: "خلاصه کوتاه محصول که در کارت‌ها و توضیح پیش‌فرض نتایج گوگل استفاده می‌شود.",
   categoryId: "دسته بندی که میخواهید محصول در آن قرار بگیرد.",
   status: "پیش‌نویس برای ذخیره ناقص، فعال برای نمایش در سایت، و آرشیو برای خارج کردن محصول از چرخه فروش استفاده می‌شود.",
   visible: "اگر روی حالت فعال باشد محصول در سایت نمایش داده خواهد شد در غیر این صورت نمایش داده نخواهد شد.",
@@ -69,14 +73,16 @@ const FIELD_HELP = {
   seoTitle: "عنوانی که در نتیجه گوگل و عنوان صفحه مرورگر نمایش داده می‌شود. بهتر است کوتاه، واضح و شامل نام محصول باشد.",
   seoDescription: "متنی که معمولاً زیر عنوان سایت در گوگل نمایش داده می‌شود و باید کاربر را برای کلیک کردن قانع کند.",
   seoShareImage: "تصویری که هنگام اشتراک‌گذاری لینک محصول در پیام‌رسان‌ها و شبکه‌های اجتماعی نمایش داده می‌شود. اگر انتخاب نشود، تصویر اصلی کارت محصول استفاده می‌شود.",
+  specifications: "ویژگی‌های ساختاریافته محصول؛ مقدار هر ویژگی می‌تواند متن یا بله/خیر باشد.",
+  expertReview: "محتوای تحلیلی و کامل محصول که با Tiptap و به‌صورت JSON امن ذخیره می‌شود.",
 };
 
 //* 🟢 Form Defaults
 const emptyProduct = () => ({
   title: "",
   slug: "",
-  shortDescription: "",
-  overviewHtml: "",
+  specifications: [],
+  expertReview: EMPTY_TIPTAP_DOCUMENT,
   categoryId: "",
   tags: [],
   tagInput: "",
@@ -433,6 +439,7 @@ export default function ProductEditorModal({
   const [uploadProgress, setUploadProgress] = useState(0);
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
   const [mediaPickerTarget, setMediaPickerTarget] = useState("gallery");
+  const reviewEditorRef = useRef(null);
 
   const titleText = isEdit ? "ویرایش محصول" : "ایجاد محصول";
   const isActiveProduct = isActiveStatus(form.status);
@@ -472,6 +479,7 @@ export default function ProductEditorModal({
   );
 
   const selectedCurrencyLabel = currencyPersianLabel(selectedCurrency || form.currency);
+  const reviewPreview = useMemo(() => extractReviewPlainText(form.expertReview).slice(0, 160), [form.expertReview]);
   const discountPreview = useMemo(
     () => getDiscountMeta({
       salePrice: form.price,
@@ -567,8 +575,8 @@ export default function ProductEditorModal({
           ...prev,
           title: p?.title || "",
           slug: p?.slug || "",
-          shortDescription: p?.shortDescription || "",
-          overviewHtml: p?.overviewHtml || "",
+          specifications: normalizeSpecificationsForForm(p?.specifications),
+          expertReview: normalizeReviewContent(p?.expertReview?.content),
           categoryId: p?.categoryId?._id || p?.categoryId || "",
           tags: parseTags(p?.tags || []),
           tagInput: "",
@@ -651,10 +659,6 @@ export default function ProductEditorModal({
       else e.slug = "اسلاگ فقط می‌تواند شامل حروف انگلیسی، عدد و خط تیره بین کلمات باشد";
     }
 
-    if (isActive && !String(form.shortDescription).trim()) {
-      e.shortDescription = "برای فعال‌سازی محصول، توضیح کوتاه الزامی است";
-    }
-
     if (isActive && !String(form.categoryId).trim()) {
       e.categoryId = "برای فعال‌سازی محصول، دسته‌بندی را انتخاب کنید";
     }
@@ -691,6 +695,19 @@ export default function ProductEditorModal({
           e.media = "برای هر تصویر گالری، متن جایگزین الزامی است";
           break;
         }
+      }
+    }
+
+    const specifications = Array.isArray(form.specifications) ? form.specifications : [];
+    for (let index = 0; index < specifications.length; index++) {
+      const item = specifications[index];
+      if (!String(item?.label || "").trim()) {
+        e.specifications = `نام ویژگی در ردیف ${index + 1} الزامی است`;
+        break;
+      }
+      if (item?.valueType !== "boolean" && !String(item?.textValue || "").trim()) {
+        e.specifications = `مقدار ویژگی در ردیف ${index + 1} الزامی است`;
+        break;
       }
     }
 
@@ -738,7 +755,17 @@ export default function ProductEditorModal({
       status: form.status,
       visible: isActive ? !!form.visible : false,
       tags: parseTags([...form.tags, form.tagInput]),
-      overviewHtml: String(form.overviewHtml || ""),
+      specifications: (Array.isArray(form.specifications) ? form.specifications : []).map((item, index) => ({
+        label: String(item?.label || "").trim(),
+        valueType: item?.valueType === "boolean" ? "boolean" : "text",
+        textValue: item?.valueType === "boolean" ? "" : String(item?.textValue || "").trim(),
+        booleanValue: item?.valueType === "boolean" ? Boolean(item?.booleanValue) : false,
+        order: index,
+      })),
+      expertReview: {
+        content: reviewEditorRef.current?.getJSON?.() || normalizeReviewContent(form.expertReview),
+        schemaVersion: 1,
+      },
       media: mediaPayload,
       doubleTitleImage: !!form.doubleTitleImage,
       titleImage: titleImagePayload,
@@ -753,13 +780,11 @@ export default function ProductEditorModal({
 
     const title = String(form.title || "").trim();
     const slug = String(form.slug || "").trim().toLowerCase();
-    const shortDescription = String(form.shortDescription || "").trim();
     const categoryId = String(form.categoryId || "").trim();
     const currency = normalizeCurrencyCode(form.currency);
 
     if (isActive || title) payload.title = title;
     if (isActive || slug) payload.slug = slug;
-    if (isActive || shortDescription) payload.shortDescription = shortDescription;
     if (isActive || categoryId) payload.categoryId = categoryId;
     const salePrice = toNumberOrNull(form.price);
     const discountMeta = getDiscountMeta({
@@ -943,6 +968,13 @@ export default function ProductEditorModal({
     } else if (mediaPickerTarget === "seo-share") {
       setField("seoShareImage", picked);
       toast.success("تصویر اشتراک‌گذاری انتخاب شد");
+    } else if (mediaPickerTarget === "review-image") {
+      reviewEditorRef.current?.insertImage?.({
+        src: picked.url,
+        alt: picked.alt || form.title || "تصویر بررسی تخصصی",
+        title: picked.alt || "",
+      });
+      toast.success("تصویر داخل بررسی تخصصی قرار گرفت");
     } else {
       if (addMediaToGallery(picked)) {
         toast.success("رسانه به گالری اضافه شد");
@@ -1085,16 +1117,6 @@ export default function ProductEditorModal({
                     </option>
                   ))}
                 </AdminSelect>
-              </ProductField>
-
-              <ProductField name="shortDescription" label="توضیح کوتاه" required={isActiveProduct} error={errors.shortDescription} className="md:col-span-2">
-                <AdminTextarea
-                  value={form.shortDescription}
-                  onChange={(e) => setField("shortDescription", e.target.value)}
-                  placeholder="خلاصه‌ای روشن از مهم‌ترین ویژگی محصول"
-                  maxLength={160}
-                />
-                <p className="mt-1 text-xs text-[var(--adm-text-muted)]">{String(form.shortDescription || "").length}/160 کاراکتر</p>
               </ProductField>
 
               <ProductField name="status" label="وضعیت">
@@ -1332,10 +1354,43 @@ export default function ProductEditorModal({
             </>
           ) : null}
 
+          {activeTab === "specifications" ? (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-base font-black text-[var(--adm-text)]">
+                  <FieldHelpLabel label="مشخصات محصول" description={FIELD_HELP.specifications} />
+                </h3>
+                <span className="text-xs text-[var(--adm-text-muted)]">{form.specifications.length} مورد</span>
+              </div>
+              {errors.specifications ? <p className="rounded-xl bg-[var(--adm-error-soft)] px-3 py-2 text-sm font-bold text-[var(--adm-error)]">{errors.specifications}</p> : null}
+              <ProductSpecificationsEditor
+                value={form.specifications}
+                onChange={(specifications) => setField("specifications", specifications)}
+              />
+            </div>
+          ) : null}
+
+          {activeTab === "review" ? (
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-base font-black text-[var(--adm-text)]">
+                  <FieldHelpLabel label="بررسی تخصصی محصول" description={FIELD_HELP.expertReview} />
+                </h3>
+                <p className="mt-1 text-xs leading-6 text-[var(--adm-text-muted)]">متن، تیتر، رنگ، هایلایت، لینک، تصویر، جدول و تراز محتوا از نوار ابزار قابل تنظیم‌اند.</p>
+              </div>
+              <ProductReviewEditor
+                ref={reviewEditorRef}
+                value={form.expertReview}
+                onChange={(expertReview) => setField("expertReview", expertReview)}
+                onPickImage={() => openMediaPicker("review-image")}
+              />
+            </div>
+          ) : null}
+
           {activeTab === "seo" ? (
             <div className="space-y-5">
               <div className="rounded-2xl border border-[color:var(--adm-border)] bg-[var(--adm-surface-2)] px-4 py-3 text-xs leading-6 text-[var(--adm-text-muted)]">
-                همه گزینه‌های این تب اختیاری‌اند. اگر آن‌ها را خالی بگذاری، عنوان محصول، توضیح کوتاه و تصویر اصلی به‌صورت خودکار استفاده می‌شوند. آدرس اصلی صفحه نیز از دامنه سایت و اسلاگ ساخته می‌شود.
+                همه گزینه‌های این تب اختیاری‌اند. اگر آن‌ها را خالی بگذاری، نام محصول، متن استخراج‌شده از بررسی تخصصی و تصویر اصلی به‌صورت خودکار استفاده می‌شوند. آدرس اصلی صفحه نیز از دامنه سایت و اسلاگ ساخته می‌شود.
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1384,7 +1439,7 @@ export default function ProductEditorModal({
               <div className="rounded-2xl border border-[color:var(--adm-border)] bg-[var(--adm-surface)] p-4" dir="ltr">
                 <p className="text-xs text-green-700">{(process.env.NEXT_PUBLIC_SITE_URL || "https://example.com").replace(/^https?:\/\//, "").replace(/\/$/, "")}/products/{form.slug || "product-slug"}</p>
                 <h3 className="mt-1 text-lg font-medium text-blue-700">{form.seoTitle || form.title || "عنوان محصول در گوگل"}</h3>
-                <p className="mt-1 text-sm leading-6 text-slate-600">{form.seoDescription || form.shortDescription || "توضیح کوتاه محصول در این قسمت شبیه نتیجه گوگل نمایش داده می‌شود."}</p>
+                <p className="mt-1 text-sm leading-6 text-slate-600">{form.seoDescription || reviewPreview || "خلاصه متن بررسی تخصصی محصول در این قسمت شبیه نتیجه گوگل نمایش داده می‌شود."}</p>
               </div>
             </div>
           ) : null}
@@ -1396,8 +1451,8 @@ export default function ProductEditorModal({
         onClose={() => setMediaPickerOpen(false)}
         usage="products"
         kind={mediaPickerTarget === "gallery" ? "" : "image"}
-        title={mediaPickerTarget === "seo-share" ? "انتخاب تصویر اشتراک‌گذاری" : mediaPickerTarget === "title-second" ? "انتخاب تصویر دوم کارت محصول" : mediaPickerTarget === "title-main" ? "انتخاب تصویر اصلی کارت محصول" : "انتخاب رسانه محصول"}
-        description={mediaPickerTarget === "gallery" ? "از تصاویر و ویدئوهای موجود در کتابخانه رسانه برای گالری محصول استفاده کن." : "برای این بخش فقط تصویر انتخاب کن."}
+        title={mediaPickerTarget === "review-image" ? "انتخاب تصویر داخل بررسی تخصصی" : mediaPickerTarget === "seo-share" ? "انتخاب تصویر اشتراک‌گذاری" : mediaPickerTarget === "title-second" ? "انتخاب تصویر دوم کارت محصول" : mediaPickerTarget === "title-main" ? "انتخاب تصویر اصلی کارت محصول" : "انتخاب رسانه محصول"}
+        description={mediaPickerTarget === "gallery" ? "از تصاویر و ویدئوهای موجود در کتابخانه رسانه برای گالری محصول استفاده کن." : mediaPickerTarget === "review-image" ? "تصویر انتخاب‌شده در محل نشانگر متن قرار می‌گیرد و فقط آدرس عمومی آن ذخیره می‌شود." : "برای این بخش فقط تصویر انتخاب کن."}
         onSelect={handlePickMedia}
       />
     </AdminModal>

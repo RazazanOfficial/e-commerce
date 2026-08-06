@@ -95,23 +95,19 @@ export default function ProductViewModal({ open, onClose, productId }) {
 
           <AdminCard>
             <AdminCardContent className="p-4">
-              <div className="text-xs text-[var(--adm-text-muted)]">توضیح کوتاه</div>
+              <div className="text-xs text-[var(--adm-text-muted)]">خلاصه بررسی تخصصی</div>
               <div className="mt-2 text-sm text-[var(--adm-text)] leading-7">
-                {product.shortDescription}
+                {product.reviewExcerpt || "—"}
               </div>
             </AdminCardContent>
           </AdminCard>
 
-          {product.overviewHtml ? (
-            <AdminCard>
-              <AdminCardContent className="p-4">
-                <div className="text-xs text-[var(--adm-text-muted)]">توضیحات کامل</div>
-                <div className="mt-2 text-sm text-[var(--adm-text)] leading-7 whitespace-pre-wrap">
-                  {product.overviewHtml}
-                </div>
-              </AdminCardContent>
-            </AdminCard>
-          ) : null}
+          <AdminCard>
+            <AdminCardContent className="flex items-center justify-between p-4">
+              <div className="text-xs text-[var(--adm-text-muted)]">تعداد مشخصات ثبت‌شده</div>
+              <AdminBadge variant="info">{Array.isArray(product.specifications) ? product.specifications.length : 0}</AdminBadge>
+            </AdminCardContent>
+          </AdminCard>
 
           <div>
             <div className="flex items-center justify-between mb-2">

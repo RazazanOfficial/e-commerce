@@ -49,7 +49,7 @@ const getAllProducts = async (req, res) => {
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
-        .select("+cost")
+        .select("+cost -expertReview.content")
         .populate("categoryId", "name slug")
         .lean(),
       Product.countDocuments(filter),
@@ -177,7 +177,9 @@ const searchProducts = async (req, res) => {
 
     const orConditions = [
       { title: regex },
-      { shortDescription: regex },
+      { "expertReview.plainText": regex },
+      { "specifications.label": regex },
+      { "specifications.textValue": regex },
       { slug: regex },
       { tags: regex },
       { "attributes.key": regex },
@@ -200,7 +202,7 @@ const searchProducts = async (req, res) => {
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
-        .select("+cost")
+        .select("+cost -expertReview.content")
         .populate("categoryId", "name slug")
         .lean(),
       Product.countDocuments(filter),

@@ -1,5 +1,20 @@
 const getUrl = (item) => String(item?.url || item?.publicUrl || "").trim();
 
+const getIdentity = (item) => item?.key ? `key:${item.key}` : `url:${getUrl(item)}`;
+
+const asMedia = (item, overrides = {}) => {
+  const url = getUrl(item);
+  if (!url) return null;
+  const rawType = String(item?.type || item?.kind || "image").toLowerCase();
+  return {
+    ...item,
+    ...overrides,
+    type: rawType === "video" || rawType === "embed" ? rawType : "image",
+    url,
+    posterUrl: String(item?.posterUrl || item?.poster || "").trim(),
+  };
+};
+
 const isDisplayableImage = (item) => {
   const type = String(item?.type || item?.kind || "image").toLowerCase();
   return Boolean(getUrl(item)) && !["video", "embed"].includes(type);
@@ -20,6 +35,17 @@ const uniqueImages = (items) => {
     if (!item) return false;
     const identity = item.key ? `key:${item.key}` : `url:${item.url}`;
     if (seen.has(identity)) return false;
+    seen.add(identity);
+    return true;
+  });
+};
+
+const uniqueMedia = (items) => {
+  const seen = new Set();
+  return items.filter((item) => {
+    if (!item) return false;
+    const identity = getIdentity(item);
+    if (!identity || seen.has(identity)) return false;
     seen.add(identity);
     return true;
   });
@@ -54,3 +80,25 @@ export const getProductImages = (product) => {
 
   return uniqueImages([primary, titleSecond, ...media, ...legacy]);
 };
+
+export const getProductMediaGroups = (product) => {
+  const primary = asMedia(getPrimaryProductImage(product), { section: "title", titleRole: "main" });
+  const second = product?.doubleTitleImage
+    ? asMedia(product?.titleImage?.second, { section: "title", titleRole: "second" })
+    : null;
+  const titleItems = uniqueMedia([primary, second]);
+  const titleIdentities = new Set(titleItems.map(getIdentity));
+
+  const unified = (Array.isArray(product?.media) ? product.media : []).map((item) => asMedia(item, { section: "gallery" }));
+  const legacyImages = (Array.isArray(product?.images) ? product.images : []).map((item) => asMedia(item, { section: "gallery", type: "image" }));
+  const legacyVideos = (Array.isArray(product?.videos) ? product.videos : []).map((item) => asMedia(item, { section: "gallery", type: "video" }));
+  const productItems = uniqueMedia([...unified, ...legacyImages, ...legacyVideos])
+    .filter((item) => !titleIdentities.has(getIdentity(item)));
+
+  return [
+    { id: "title", label: "تصاویر عنوان", items: titleItems },
+    { id: "gallery", label: "رسانه‌های محصول", items: productItems },
+  ];
+};
+
+export const getAllProductMedia = (product) => getProductMediaGroups(product).flatMap((group) => group.items);

@@ -1,37 +1,28 @@
 "use client";
 
 import { useState } from "react";
-import { Eye, Pencil, Archive, RotateCcw, Trash2, ZoomIn } from "lucide-react";
-import { AdminCard, AdminCardContent, AdminIconButton } from "@/components/admin-ui";
+import { Archive, Eye, Pencil, RotateCcw, Trash2, ZoomIn } from "lucide-react";
+import { AdminBadge, AdminButton, AdminCard, AdminCardContent } from "@/components/admin-ui";
 import ProductStatusBadge from "./ProductStatusBadge";
 import ProductImageLightbox from "@/components/ProductImageLightbox";
 import { getPrimaryProductImage, getSecondaryProductImage } from "@/lib/productMedia";
 import { formatPriceFa } from "@/lib/currency";
 
-export default function ProductCard({
-  product,
-  onView,
-  onEdit,
-  onArchive,
-  onRestore,
-  onHardDelete,
-}) {
-  const [previewImage, setPreviewImage] = useState(null);
+export default function ProductCard({ product, onView, onEdit, onArchive, onRestore, onHardDelete }) {
+  const [previewOpen, setPreviewOpen] = useState(false);
   const title = product?.title || "(بدون عنوان)";
   const categoryName = product?.categoryId?.name || "بدون دسته";
-  const status = (product?.status || "DRAFT").toUpperCase();
+  const status = String(product?.status || "DRAFT").toUpperCase();
   const isArchived = status === "ARCHIVED";
-
   const primaryImage = getPrimaryProductImage(product);
   const secondaryImage = getSecondaryProductImage(product);
 
   return (
     <>
-      <ProductImageLightbox image={previewImage} onClose={() => setPreviewImage(null)} />
+      <ProductImageLightbox product={previewOpen ? product : null} onClose={() => setPreviewOpen(false)} />
       <AdminCard elevated className="overflow-hidden">
-      <AdminCardContent className="p-0">
-        <div className="group/image relative">
-          <div className="relative aspect-square overflow-hidden bg-[var(--adm-surface-2)]">
+        <AdminCardContent className="p-0">
+          <div className="group/image relative aspect-square overflow-hidden bg-[var(--adm-surface-2)]">
             {primaryImage?.url ? (
               <>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -40,91 +31,46 @@ export default function ProductCard({
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={secondaryImage.url} alt={secondaryImage.alt || `${title} - تصویر دوم`} className="absolute inset-0 h-full w-full bg-[var(--adm-surface-2)] object-contain p-3 opacity-0 transition duration-300 group-hover/image:opacity-100 group-focus-within/image:opacity-100" loading="lazy" />
                 ) : null}
-                <div className="absolute inset-0 bg-black/0 transition group-hover/image:bg-black/25 group-focus-within/image:bg-black/25" />
-                <button type="button" onClick={() => setPreviewImage(secondaryImage || primaryImage)} className="absolute left-1/2 top-1/2 z-10 inline-flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-900 opacity-0 shadow-xl transition hover:scale-105 group-hover/image:opacity-100 group-focus-within/image:opacity-100" aria-label="بزرگ‌نمایی تصویر محصول">
+                <div className="absolute inset-0 bg-black/0 transition group-hover/image:bg-black/30 group-focus-within/image:bg-black/30" />
+                <button type="button" onClick={() => setPreviewOpen(true)} className="absolute left-1/2 top-1/2 z-10 inline-flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-2xl bg-white/95 px-4 py-2 text-sm font-black text-slate-900 opacity-0 shadow-xl transition hover:scale-105 group-hover/image:opacity-100 group-focus-within/image:opacity-100" aria-label="بازکردن گالری محصول">
                   <ZoomIn className="h-5 w-5" />
+                  گالری
                 </button>
               </>
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-[var(--adm-text-muted)] text-sm">
-                بدون تصویر
-              </div>
+              <div className="flex h-full items-center justify-center text-sm text-[var(--adm-text-muted)]">بدون تصویر</div>
             )}
+            <div className="absolute right-3 top-3"><ProductStatusBadge status={product?.status} visible={product?.visible} /></div>
           </div>
 
-          <div className="absolute top-3 right-3">
-            <ProductStatusBadge status={product?.status} visible={product?.visible} />
-          </div>
+          <div className="space-y-3 p-3">
+            <div className="space-y-2 text-xs leading-6">
+              <div className="flex items-start gap-4">
+                <span className="w-20 shrink-0 font-black text-[var(--adm-text-muted)]">نام محصول:</span>
+                <span className="line-clamp-2 font-bold text-[var(--adm-text)]">{title}</span>
+              </div>
+              <div className="flex items-center gap-4">
+                <span className="w-20 shrink-0 font-black text-[var(--adm-text-muted)]">دسته‌بندی:</span>
+                <AdminBadge variant="info">{categoryName}</AdminBadge>
+              </div>
+              <div className="flex items-center gap-4">
+                <span className="w-20 shrink-0 font-black text-[var(--adm-text-muted)]">قیمت:</span>
+                <span className="font-black text-[var(--adm-primary)]">{formatPriceFa(product?.price, product?.currency)}</span>
+              </div>
+            </div>
 
-          <div className="absolute bottom-2 left-2 right-2">
-            <div className="flex items-center justify-center gap-1.5 p-1.5 rounded-2xl bg-[var(--adm-surface)]/85 backdrop-blur border border-[color:var(--adm-border)]">
-              <AdminIconButton
-                label="مشاهده"
-                intent="primary"
-                size="sm"
-                onClick={() => onView?.(product)}
-              >
-                <Eye className="w-4 h-4" />
-              </AdminIconButton>
-
-              <AdminIconButton
-                label="ویرایش"
-                intent="info"
-                size="sm"
-                onClick={() => onEdit?.(product)}
-              >
-                <Pencil className="w-4 h-4" />
-              </AdminIconButton>
-
+            <div className="grid grid-cols-2 gap-2 border-t border-[color:var(--adm-border)] pt-3">
+              <AdminButton variant="secondary" size="sm" leftIcon={Eye} onClick={() => onView?.(product)}>مشاهده</AdminButton>
+              <AdminButton variant="secondary" size="sm" leftIcon={Pencil} onClick={() => onEdit?.(product)}>ویرایش</AdminButton>
               {isArchived ? (
-                <AdminIconButton
-                  label="بازگردانی"
-                  intent="success"
-                  size="sm"
-                  onClick={() => onRestore?.(product)}
-                >
-                  <RotateCcw className="w-4 h-4" />
-                </AdminIconButton>
+                <AdminButton variant="success" size="sm" leftIcon={RotateCcw} onClick={() => onRestore?.(product)}>بازگردانی</AdminButton>
               ) : (
-                <AdminIconButton
-                  label="آرشیو"
-                  intent="muted"
-                  size="sm"
-                  onClick={() => onArchive?.(product)}
-                >
-                  <Archive className="w-4 h-4" />
-                </AdminIconButton>
+                <AdminButton variant="secondary" size="sm" leftIcon={Archive} onClick={() => onArchive?.(product)}>آرشیو</AdminButton>
               )}
-
-              <AdminIconButton
-                label="حذف دائمی"
-                intent="danger"
-                size="sm"
-                onClick={() => onHardDelete?.(product)}
-              >
-                <Trash2 className="w-4 h-4" />
-              </AdminIconButton>
+              <AdminButton variant="danger" size="sm" leftIcon={Trash2} onClick={() => onHardDelete?.(product)}>حذف دائمی</AdminButton>
             </div>
           </div>
-        </div>
-
-        <div className="p-4 space-y-2">
-          <div className="min-h-[40px]">
-            <div className="text-sm font-bold text-[var(--adm-text)] line-clamp-2">
-              {title}
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between gap-3">
-            <div className="text-sm font-semibold text-[var(--adm-text)]">
-              {formatPriceFa(product?.price, product?.currency)}
-            </div>
-            <div className="text-xs text-[var(--adm-text-muted)] truncate">
-              {categoryName}
-            </div>
-          </div>
-        </div>
-      </AdminCardContent>
+        </AdminCardContent>
       </AdminCard>
     </>
   );

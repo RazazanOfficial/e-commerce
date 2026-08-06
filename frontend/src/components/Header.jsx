@@ -1,6 +1,6 @@
 "use client";
 
-import Logo from "@/assets/images/logo.png";
+import Logo from "@/assets/images/Logo.png";
 import { Heart, Search, ShoppingCart, Menu, X, User } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";

@@ -7,7 +7,8 @@ import apiClient from "@/common/apiClient";
 import backApis from "@/common";
 import Spinner from "@/components/Spinner";
 import ProductImageLightbox from "@/components/ProductImageLightbox";
-import { getProductImages, getPrimaryProductImage } from "@/lib/productMedia";
+import ProductContentTabs from "@/components/ProductContentTabs";
+import { getAllProductMedia, getPrimaryProductImage } from "@/lib/productMedia";
 import { formatPriceFa } from "@/lib/currency";
 
 export default function ProductDetailsPage() {
@@ -16,7 +17,7 @@ export default function ProductDetailsPage() {
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
-  const [previewImage, setPreviewImage] = useState(null);
+  const [previewItem, setPreviewItem] = useState(null);
 
   useEffect(() => {
     let ignore = false;
@@ -46,7 +47,7 @@ export default function ProductDetailsPage() {
     };
   }, [slug]);
 
-  const images = useMemo(() => getProductImages(product), [product]);
+  const mediaItems = useMemo(() => getAllProductMedia(product), [product]);
   const primary = useMemo(() => getPrimaryProductImage(product), [product]);
 
   if (loading) {
@@ -72,12 +73,12 @@ export default function ProductDetailsPage() {
 
   return (
     <main className="min-h-[calc(100vh-7rem)] bg-slate-50 px-4 py-10">
-      <ProductImageLightbox image={previewImage} onClose={() => setPreviewImage(null)} />
+      <ProductImageLightbox product={previewItem ? product : null} initialItem={previewItem} onClose={() => setPreviewItem(null)} />
       <section className="mx-auto grid max-w-7xl gap-8 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200 lg:grid-cols-2">
         <div>
           <div className="aspect-square overflow-hidden rounded-3xl bg-slate-100">
             {primary?.url ? (
-              <button type="button" onClick={() => setPreviewImage(primary)} className="h-full w-full cursor-zoom-in" aria-label="بزرگ‌نمایی تصویر اصلی">
+              <button type="button" onClick={() => setPreviewItem(primary)} className="h-full w-full cursor-zoom-in" aria-label="بازکردن گالری محصول">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={primary.url} alt={primary.alt || product.title} className="h-full w-full object-contain p-4" />
               </button>
@@ -85,12 +86,16 @@ export default function ProductDetailsPage() {
               <div className="flex h-full items-center justify-center text-slate-400">بدون تصویر</div>
             )}
           </div>
-          {images.length > 1 ? (
+          {mediaItems.length > 1 ? (
             <div className="mt-3 grid grid-cols-4 gap-3">
-              {images.slice(0, 8).map((img, index) => (
-                <button type="button" onClick={() => setPreviewImage(img)} key={`${img.url}-${index}`} className="aspect-square cursor-zoom-in overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-200" aria-label={`بزرگ‌نمایی تصویر ${index + 1}`}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={img.url} alt={img.alt || product.title} className="h-full w-full object-contain p-2" />
+              {mediaItems.slice(0, 8).map((item, index) => (
+                <button type="button" onClick={() => setPreviewItem(item)} key={`${item.url}-${index}`} className="relative aspect-square cursor-zoom-in overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-200" aria-label={`نمایش رسانه ${index + 1}`}>
+                  {item.type === "video" ? (
+                    <video src={item.url} poster={item.posterUrl || undefined} className="h-full w-full object-contain p-2" muted preload="metadata" />
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={item.url} alt={item.alt || product.title} className="h-full w-full object-contain p-2" />
+                  )}
                 </button>
               ))}
             </div>
@@ -100,16 +105,14 @@ export default function ProductDetailsPage() {
         <div className="flex flex-col justify-center p-2 lg:p-6">
           <Link href="/products" className="mb-4 text-sm font-bold text-blue-600">بازگشت به محصولات</Link>
           <h1 className="text-3xl font-black leading-10 text-slate-950">{product.title}</h1>
-          <p className="mt-4 text-base leading-8 text-slate-600">{product.shortDescription}</p>
+          {product.reviewExcerpt ? <p className="mt-4 text-base leading-8 text-slate-600">{product.reviewExcerpt}</p> : null}
           <div className="mt-6 rounded-3xl bg-slate-50 p-5">
             <div className="text-sm text-slate-500">قیمت</div>
             <div className="mt-1 text-2xl font-black text-blue-700">{formatPriceFa(product.price, product.currency)}</div>
           </div>
-          {product.overviewHtml ? (
-            <div className="prose prose-slate mt-6 max-w-none text-right" dangerouslySetInnerHTML={{ __html: product.overviewHtml }} />
-          ) : null}
         </div>
       </section>
+      <ProductContentTabs product={product} />
     </main>
   );
 }

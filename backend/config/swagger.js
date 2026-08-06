@@ -258,12 +258,33 @@ const swaggerSpec = {
       },
       ProductInput: {
         type: "object",
-        description: "Draft products can be partial. ACTIVE products require title, slug, shortDescription, categoryId, price, currency, and one primary image/media item.",
+        description: "Draft products can be partial. ACTIVE products require title, slug, categoryId, price, currency, and one primary title image.",
         properties: {
           title: { type: "string", maxLength: 120, example: "Sample Product" },
           slug: { type: "string", pattern: "^[a-z0-9-]+$", example: "sample-product" },
-          shortDescription: { type: "string", maxLength: 160 },
           overviewHtml: { type: "string" },
+          specifications: {
+            type: "array",
+            maxItems: 200,
+            items: {
+              type: "object",
+              required: ["label", "valueType"],
+              properties: {
+                label: { type: "string", maxLength: 120 },
+                valueType: { type: "string", enum: ["text", "boolean"] },
+                textValue: { type: "string", maxLength: 500 },
+                booleanValue: { type: "boolean" },
+                order: { type: "integer", minimum: 0 },
+              },
+            },
+          },
+          expertReview: {
+            type: "object",
+            properties: {
+              content: { type: "object", description: "Validated Tiptap JSON document" },
+              schemaVersion: { type: "integer", example: 1 },
+            },
+          },
           categoryId: { type: "string" },
           brandId: { type: "string" },
           tags: { oneOf: [{ type: "array", items: { type: "string" } }, { type: "string" }] },

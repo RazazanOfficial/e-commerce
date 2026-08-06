@@ -16,7 +16,7 @@ export default function ProductsPage() {
   const [query, setQuery] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
   const [total, setTotal] = useState(0);
-  const [previewImage, setPreviewImage] = useState(null);
+  const [previewProduct, setPreviewProduct] = useState(null);
 
   useEffect(() => {
     let ignore = false;
@@ -55,7 +55,7 @@ export default function ProductsPage() {
 
   return (
     <main className="min-h-[calc(100vh-7rem)] bg-slate-50 px-4 py-8">
-      <ProductImageLightbox image={previewImage} onClose={() => setPreviewImage(null)} />
+      <ProductImageLightbox product={previewProduct} onClose={() => setPreviewProduct(null)} />
       <section className="mx-auto max-w-7xl">
         <div className="mb-8 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
           <h1 className="text-2xl font-black text-slate-900 md:text-3xl">محصولات</h1>
@@ -106,8 +106,9 @@ export default function ProductsPage() {
                             ) : null}
                           </Link>
                           <div className="pointer-events-none absolute inset-0 bg-black/0 transition group-hover/image:bg-black/25 group-focus-within/image:bg-black/25" />
-                          <button type="button" onClick={() => setPreviewImage(secondary || primary)} className="absolute left-1/2 top-1/2 z-10 inline-flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-900 opacity-0 shadow-xl transition hover:scale-105 group-hover/image:opacity-100 group-focus-within/image:opacity-100" aria-label="بزرگ‌نمایی تصویر محصول">
+                          <button type="button" onClick={() => setPreviewProduct(product)} className="absolute left-1/2 top-1/2 z-10 inline-flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-2xl bg-white/95 px-4 py-2 text-sm font-black text-slate-900 opacity-0 shadow-xl transition hover:scale-105 group-hover/image:opacity-100 group-focus-within/image:opacity-100" aria-label="بازکردن گالری محصول">
                             <ZoomIn className="h-6 w-6" />
+                            گالری
                           </button>
                         </>
                       ) : (
@@ -121,7 +122,7 @@ export default function ProductsPage() {
                         {product.title}
                       </h2>
                       <p className="mt-2 line-clamp-2 min-h-10 text-xs leading-5 text-slate-500">
-                        {product.shortDescription}
+                        {product.reviewExcerpt || "مشخصات و بررسی تخصصی محصول را مشاهده کنید."}
                       </p>
                       <div className="mt-4 flex items-center justify-between gap-3">
                         <span className="text-sm font-black text-blue-700">
