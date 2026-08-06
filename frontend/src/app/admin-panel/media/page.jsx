@@ -259,7 +259,7 @@ function FilePreview({ file, kind, className }) {
     <img
       src={previewUrl}
       alt={file?.name || "preview"}
-      className={cn("h-full w-full object-cover", className)}
+      className={cn("h-full w-full object-contain p-2", className)}
     />
   );
 }
@@ -297,7 +297,7 @@ function MediaPreview({ item, className }) {
     <img
       src={url}
       alt={item?.alt || getMediaDisplayTitle(item)}
-      className={cn("h-full w-full object-cover", className)}
+      className={cn("h-full w-full object-contain p-2", className)}
       loading="lazy"
     />
   );

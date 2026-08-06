@@ -1,21 +1,12 @@
 "use client";
 
-import { Eye, Pencil, Archive, RotateCcw, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Eye, Pencil, Archive, RotateCcw, Trash2, ZoomIn } from "lucide-react";
 import { AdminCard, AdminCardContent, AdminIconButton } from "@/components/admin-ui";
 import ProductStatusBadge from "./ProductStatusBadge";
-import { getPrimaryProductImage } from "@/lib/productMedia";
-
-const formatPrice = (price, currency) => {
-  const p = Number(price);
-  if (!Number.isFinite(p)) return "—";
-  const c = String(currency || "IRT").toUpperCase();
-  const suffix = c === "USD" ? "$" : c;
-  try {
-    return `${p.toLocaleString("fa-IR")} ${suffix}`;
-  } catch {
-    return `${p} ${suffix}`;
-  }
-};
+import ProductImageLightbox from "@/components/ProductImageLightbox";
+import { getPrimaryProductImage, getSecondaryProductImage } from "@/lib/productMedia";
+import { formatPriceFa } from "@/lib/currency";
 
 export default function ProductCard({
   product,
@@ -25,26 +16,35 @@ export default function ProductCard({
   onRestore,
   onHardDelete,
 }) {
+  const [previewImage, setPreviewImage] = useState(null);
   const title = product?.title || "(بدون عنوان)";
   const categoryName = product?.categoryId?.name || "بدون دسته";
   const status = (product?.status || "DRAFT").toUpperCase();
   const isArchived = status === "ARCHIVED";
 
   const primaryImage = getPrimaryProductImage(product);
+  const secondaryImage = getSecondaryProductImage(product);
 
   return (
-    <AdminCard elevated className="overflow-hidden">
+    <>
+      <ProductImageLightbox image={previewImage} onClose={() => setPreviewImage(null)} />
+      <AdminCard elevated className="overflow-hidden">
       <AdminCardContent className="p-0">
-        <div className="relative">
-          <div className="aspect-square bg-[var(--adm-surface-2)]">
+        <div className="group/image relative">
+          <div className="relative aspect-square overflow-hidden bg-[var(--adm-surface-2)]">
             {primaryImage?.url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={primaryImage.url}
-                alt={primaryImage.alt || title}
-                className="w-full h-full object-cover"
-                loading="lazy"
-              />
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={primaryImage.url} alt={primaryImage.alt || title} className="h-full w-full object-contain p-3 transition duration-300" loading="lazy" />
+                {secondaryImage?.url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={secondaryImage.url} alt={secondaryImage.alt || `${title} - تصویر دوم`} className="absolute inset-0 h-full w-full bg-[var(--adm-surface-2)] object-contain p-3 opacity-0 transition duration-300 group-hover/image:opacity-100 group-focus-within/image:opacity-100" loading="lazy" />
+                ) : null}
+                <div className="absolute inset-0 bg-black/0 transition group-hover/image:bg-black/25 group-focus-within/image:bg-black/25" />
+                <button type="button" onClick={() => setPreviewImage(secondaryImage || primaryImage)} className="absolute left-1/2 top-1/2 z-10 inline-flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-900 opacity-0 shadow-xl transition hover:scale-105 group-hover/image:opacity-100 group-focus-within/image:opacity-100" aria-label="بزرگ‌نمایی تصویر محصول">
+                  <ZoomIn className="h-5 w-5" />
+                </button>
+              </>
             ) : (
               <div className="w-full h-full flex items-center justify-center text-[var(--adm-text-muted)] text-sm">
                 بدون تصویر
@@ -117,7 +117,7 @@ export default function ProductCard({
 
           <div className="flex items-center justify-between gap-3">
             <div className="text-sm font-semibold text-[var(--adm-text)]">
-              {formatPrice(product?.price, product?.currency)}
+              {formatPriceFa(product?.price, product?.currency)}
             </div>
             <div className="text-xs text-[var(--adm-text-muted)] truncate">
               {categoryName}
@@ -125,6 +125,7 @@ export default function ProductCard({
           </div>
         </div>
       </AdminCardContent>
-    </AdminCard>
+      </AdminCard>
+    </>
   );
 }

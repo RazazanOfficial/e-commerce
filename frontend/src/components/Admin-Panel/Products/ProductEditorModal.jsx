@@ -28,9 +28,26 @@ const TABS = [
   { id: "seo", label: "نمایش در گوگل" },
 ];
 
+const ERROR_TAB_BY_FIELD = {
+  title: "basic",
+  slug: "basic",
+  shortDescription: "basic",
+  categoryId: "basic",
+  currency: "pricing",
+  price: "pricing",
+  cost: "pricing",
+  discountValue: "pricing",
+  inventoryQty: "inventory",
+  lowStockThreshold: "inventory",
+  titleImage: "media",
+  titleImageSecond: "media",
+  media: "media",
+};
+
 const FIELD_HELP = {
   title: "نام اصلی محصول که در پنل و صفحه محصول نمایش داده می‌شود.",
   slug: "آدرس یکتای محصول در سایت. فقط حروف انگلیسی، عدد و خط تیره مجاز است.",
+  shortDescription: "خلاصه کوتاه محصول که در کارت‌ها و توضیح پیش‌فرض نتایج گوگل استفاده می‌شود.",
   categoryId: "دسته بندی که میخواهید محصول در آن قرار بگیرد.",
   status: "پیش‌نویس برای ذخیره ناقص، فعال برای نمایش در سایت، و آرشیو برای خارج کردن محصول از چرخه فروش استفاده می‌شود.",
   visible: "اگر روی حالت فعال باشد محصول در سایت نمایش داده خواهد شد در غیر این صورت نمایش داده نخواهد شد.",
@@ -51,7 +68,6 @@ const FIELD_HELP = {
   doubleTitleImage: "اگر این گزینه فعال باشه موقعی که کاربر موس را روی تصویر اصلی محصول نگه دارد، تصویر دوم نمایش داده می‌شود.",
   seoTitle: "عنوانی که در نتیجه گوگل و عنوان صفحه مرورگر نمایش داده می‌شود. بهتر است کوتاه، واضح و شامل نام محصول باشد.",
   seoDescription: "متنی که معمولاً زیر عنوان سایت در گوگل نمایش داده می‌شود و باید کاربر را برای کلیک کردن قانع کند.",
-  seoCanonicalUrl: "اگر این محصول چند آدرس مشابه دارد، آدرس اصلی صفحه را اینجا وارد کن تا موتور جستجو نسخه اصلی را بشناسد.",
   seoShareImage: "تصویری که هنگام اشتراک‌گذاری لینک محصول در پیام‌رسان‌ها و شبکه‌های اجتماعی نمایش داده می‌شود. اگر انتخاب نشود، تصویر اصلی کارت محصول استفاده می‌شود.",
 };
 
@@ -81,7 +97,6 @@ const emptyProduct = () => ({
   allowBackorder: false,
   seoTitle: "",
   seoDescription: "",
-  seoCanonicalUrl: "",
   seoShareImage: null,
   doubleTitleImage: false,
   titleImage: { main: null, second: null },
@@ -373,7 +388,7 @@ function TagInput({ value = [], inputValue = "", onChange, onInputChange, placeh
 }
 
 //* 🟢 Tab Button
-function TabButton({ active, children, ...props }) {
+function TabButton({ active, hasError, children, ...props }) {
   return (
     <button
       type="button"
@@ -385,7 +400,10 @@ function TabButton({ active, children, ...props }) {
       )}
       {...props}
     >
-      {children}
+      <span className="inline-flex items-center gap-2">
+        {children}
+        {hasError ? <span className="h-2 w-2 rounded-full bg-[var(--adm-error)]" aria-label="این تب دارای خطاست" /> : null}
+      </span>
     </button>
   );
 }
@@ -577,7 +595,6 @@ export default function ProductEditorModal({
           allowBackorder: !!p?.allowBackorder,
           seoTitle: p?.seo?.title || "",
           seoDescription: p?.seo?.description || "",
-          seoCanonicalUrl: p?.seo?.canonicalUrl || "",
           seoShareImage: p?.seo?.shareImage || null,
           doubleTitleImage: !!p?.doubleTitleImage,
           titleImage: normalizeTitleImageForForm(p?.titleImage, normalizedMedia),
@@ -706,7 +723,7 @@ export default function ProductEditorModal({
     }
 
     setErrors(e);
-    return Object.keys(e).length === 0;
+    return e;
   };
 
   const buildPayload = () => {
@@ -781,17 +798,20 @@ export default function ProductEditorModal({
     const seo = {
       title: String(form.seoTitle || "").trim(),
       description: String(form.seoDescription || "").trim(),
-      canonicalUrl: String(form.seoCanonicalUrl || "").trim(),
       shareImage: titleImageToPayload(form.seoShareImage),
     };
-    if (seo.title || seo.description || seo.canonicalUrl || seo.shareImage) payload.seo = seo;
+    if (seo.title || seo.description || seo.shareImage) payload.seo = seo;
 
     return payload;
   };
 
   const onSubmit = async () => {
-    if (!validate()) {
-      toast.error("لطفاً فیلدهای اجباری را کامل کنید");
+    const validationErrors = validate();
+    const invalidFields = Object.keys(validationErrors);
+    if (invalidFields.length) {
+      const firstField = invalidFields[0];
+      setActiveTab(ERROR_TAB_BY_FIELD[firstField] || "basic");
+      toast.error(validationErrors[firstField] || "اطلاعات واردشده را بررسی کنید");
       return;
     }
 
@@ -983,7 +1003,7 @@ export default function ProductEditorModal({
     <div className="-mx-5 px-5 pb-4 border-b border-[color:var(--adm-border)]">
       <div className="flex items-center gap-2 overflow-x-auto">
         {TABS.map((t) => (
-          <TabButton key={t.id} active={activeTab === t.id} onClick={() => setActiveTab(t.id)}>
+          <TabButton key={t.id} active={activeTab === t.id} hasError={Object.keys(errors).some((field) => ERROR_TAB_BY_FIELD[field] === t.id)} onClick={() => setActiveTab(t.id)}>
             {t.label}
           </TabButton>
         ))}
@@ -1065,6 +1085,16 @@ export default function ProductEditorModal({
                     </option>
                   ))}
                 </AdminSelect>
+              </ProductField>
+
+              <ProductField name="shortDescription" label="توضیح کوتاه" required={isActiveProduct} error={errors.shortDescription} className="md:col-span-2">
+                <AdminTextarea
+                  value={form.shortDescription}
+                  onChange={(e) => setField("shortDescription", e.target.value)}
+                  placeholder="خلاصه‌ای روشن از مهم‌ترین ویژگی محصول"
+                  maxLength={160}
+                />
+                <p className="mt-1 text-xs text-[var(--adm-text-muted)]">{String(form.shortDescription || "").length}/160 کاراکتر</p>
               </ProductField>
 
               <ProductField name="status" label="وضعیت">
@@ -1187,6 +1217,7 @@ export default function ProductEditorModal({
                     <ProductField
                       name="discountValue"
                       label={form.discountMode === "percent" ? "درصد تخفیف" : `قیمت بعد از تخفیف (${selectedCurrencyLabel})`}
+                      required
                       error={errors.discountValue}
                     >
                       <div className="relative">
@@ -1304,7 +1335,7 @@ export default function ProductEditorModal({
           {activeTab === "seo" ? (
             <div className="space-y-5">
               <div className="rounded-2xl border border-[color:var(--adm-border)] bg-[var(--adm-surface-2)] px-4 py-3 text-xs leading-6 text-[var(--adm-text-muted)]">
-                این بخش مشخص می‌کند صفحه محصول در گوگل و هنگام اشتراک‌گذاری لینک چطور نمایش داده شود. اگر چیزی وارد نشود، سیستم از نام محصول و تصویر اصلی کارت محصول استفاده می‌کند.
+                همه گزینه‌های این تب اختیاری‌اند. اگر آن‌ها را خالی بگذاری، عنوان محصول، توضیح کوتاه و تصویر اصلی به‌صورت خودکار استفاده می‌شوند. آدرس اصلی صفحه نیز از دامنه سایت و اسلاگ ساخته می‌شود.
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1318,9 +1349,12 @@ export default function ProductEditorModal({
                   <p className="mt-1 text-xs text-[var(--adm-text-muted)]">{String(form.seoDescription || "").length}/160 کاراکتر</p>
                 </ProductField>
 
-                <ProductField name="seoCanonicalUrl" label="آدرس اصلی صفحه" className="md:col-span-2">
-                  <AdminInput value={form.seoCanonicalUrl} onChange={(e) => setField("seoCanonicalUrl", e.target.value)} placeholder="https://example.com/products/product-slug" dir="ltr" className="text-left" />
-                </ProductField>
+                <AdminField label="آدرس اصلی صفحه (خودکار)" className="md:col-span-2" hint="قابل ویرایش نیست">
+                  <div className="rounded-xl border border-[color:var(--adm-border)] bg-[var(--adm-surface-2)] px-3 py-2.5 text-left text-sm text-[var(--adm-text-muted)]" dir="ltr">
+                    {(process.env.NEXT_PUBLIC_SITE_URL || "https://example.com").replace(/\/$/, "")}/products/{form.slug || "product-slug"}
+                  </div>
+                  <p className="mt-1 text-xs leading-6 text-[var(--adm-text-muted)]">این آدرس در تگ canonical قرار می‌گیرد تا موتور جستجو نسخه اصلی صفحه را بشناسد.</p>
+                </AdminField>
               </div>
 
               <div className="rounded-2xl border border-[color:var(--adm-border)] bg-[var(--adm-surface-2)] p-4">
@@ -1335,7 +1369,7 @@ export default function ProductEditorModal({
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-[160px_1fr] md:items-center">
                   <div className="h-36 overflow-hidden rounded-2xl border border-[color:var(--adm-border)] bg-[var(--adm-surface)]">
                     {hasMediaRef(form.seoShareImage || form.titleImage?.main) ? (
-                      <img src={(form.seoShareImage || form.titleImage?.main)?.url || (form.seoShareImage || form.titleImage?.main)?.publicUrl} alt={(form.seoShareImage || form.titleImage?.main)?.alt || form.title || "تصویر اشتراک‌گذاری"} className="h-full w-full object-cover" />
+                      <img src={(form.seoShareImage || form.titleImage?.main)?.url || (form.seoShareImage || form.titleImage?.main)?.publicUrl} alt={(form.seoShareImage || form.titleImage?.main)?.alt || form.title || "تصویر اشتراک‌گذاری"} className="h-full w-full object-contain p-2" />
                     ) : (
                       <div className="flex h-full items-center justify-center text-xs text-[var(--adm-text-muted)]">تصویری انتخاب نشده</div>
                     )}
@@ -1348,7 +1382,7 @@ export default function ProductEditorModal({
               </div>
 
               <div className="rounded-2xl border border-[color:var(--adm-border)] bg-[var(--adm-surface)] p-4" dir="ltr">
-                <p className="text-xs text-green-700">example.com/products/{form.slug || "product-slug"}</p>
+                <p className="text-xs text-green-700">{(process.env.NEXT_PUBLIC_SITE_URL || "https://example.com").replace(/^https?:\/\//, "").replace(/\/$/, "")}/products/{form.slug || "product-slug"}</p>
                 <h3 className="mt-1 text-lg font-medium text-blue-700">{form.seoTitle || form.title || "عنوان محصول در گوگل"}</h3>
                 <p className="mt-1 text-sm leading-6 text-slate-600">{form.seoDescription || form.shortDescription || "توضیح کوتاه محصول در این قسمت شبیه نتیجه گوگل نمایش داده می‌شود."}</p>
               </div>

@@ -145,7 +145,7 @@ export default function MediaPickerModal({
                     item?.kind === "video" ? (
                       <video src={url} className="h-full w-full object-cover" muted preload="metadata" />
                     ) : (
-                      <img src={url} alt={item?.alt || getMediaDisplayTitle(item)} className="h-full w-full object-cover" loading="lazy" />
+                      <img src={url} alt={item?.alt || getMediaDisplayTitle(item)} className="h-full w-full object-contain p-2" loading="lazy" />
                     )
                   ) : (
                     <div className="flex h-full items-center justify-center text-[var(--adm-text-muted)]">

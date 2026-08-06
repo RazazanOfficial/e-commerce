@@ -46,7 +46,7 @@ function MediaPreviewBox({ item, placeholder = "انتخاب نشده", compact 
           <video src={url} className="h-full w-full object-cover" muted controls={false} preload="metadata" />
         ) : (
           <button type="button" onClick={() => onPreview?.(item)} className="group relative h-full w-full cursor-zoom-in overflow-hidden text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--adm-ring)]" aria-label="بزرگ‌نمایی تصویر">
-            <img src={url} alt={item?.alt || "رسانه محصول"} className="h-full w-full object-cover" loading="lazy" />
+            <img src={url} alt={item?.alt || "رسانه محصول"} className="h-full w-full object-contain" loading="lazy" />
             <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition duration-200 group-hover:bg-black/40 group-hover:opacity-100 group-focus-visible:bg-black/40 group-focus-visible:opacity-100">
               <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-white shadow-lg backdrop-blur-sm"><ZoomIn className="h-6 w-6" /></span>
             </span>
@@ -70,23 +70,30 @@ function InlineUploadButton({ label, accept, disabled, onChange }) {
   );
 }
 
-function TitleImageSlot({ label, help, item, required, error, uploadingMedia, onPick, onUpload, onRemove, onAltChange, onPreview }) {
+function TitleImageSlot({ label, help, item, required, error, uploadingMedia, enabled = true, headerAccessory, emptyDescription = "تصویر انتخاب نشده", onPick, onUpload, onRemove, onAltChange, onPreview }) {
   return (
     <div className="rounded-2xl border border-[color:var(--adm-border)] bg-[var(--adm-surface-2)] p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
         <div className="text-sm font-black text-[var(--adm-text)]">
           <FieldHelpLabel label={label} description={help} />{required ? <span className="mr-1 text-[var(--adm-error)]">*</span> : null}
         </div>
-        {hasMedia(item) ? <button type="button" onClick={onRemove} className="text-xs font-bold text-[var(--adm-error)] hover:underline">حذف</button> : null}
+        {headerAccessory}
       </div>
-      <MediaPreviewBox item={item} placeholder="تصویر انتخاب نشده" compact onPreview={onPreview} />
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={onPick} disabled={uploadingMedia} className="inline-flex h-10 items-center justify-center rounded-xl bg-[var(--adm-primary)] px-3 text-xs font-bold text-[var(--adm-on-primary)] transition hover:opacity-90 disabled:opacity-50">انتخاب از رسانه‌ها</button>
-        <InlineUploadButton label="آپلود عکس" accept="image/*" disabled={uploadingMedia} onChange={onUpload} />
-      </div>
-      {hasMedia(item) ? (
-        <div className="mt-3"><AdminField label="متن جایگزین"><AdminInput value={item?.alt || ""} onChange={(event) => onAltChange?.(event.target.value)} placeholder="مثلاً: نمای جلوی محصول" /></AdminField></div>
-      ) : null}
+      {enabled ? (
+        <>
+          <MediaPreviewBox item={item} placeholder={emptyDescription} compact onPreview={onPreview} />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" onClick={onPick} disabled={uploadingMedia} className="inline-flex h-10 items-center justify-center rounded-xl bg-[var(--adm-primary)] px-3 text-xs font-bold text-[var(--adm-on-primary)] transition hover:opacity-90 disabled:opacity-50">انتخاب از رسانه‌ها</button>
+            <InlineUploadButton label="آپلود عکس" accept="image/*" disabled={uploadingMedia} onChange={onUpload} />
+            {hasMedia(item) ? <button type="button" onClick={onRemove} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold text-[var(--adm-error)] transition hover:bg-[var(--adm-error-soft)]" aria-label={`حذف ${label}`}><Trash2 className="h-4 w-4" />حذف</button> : null}
+          </div>
+          {hasMedia(item) ? (
+            <div className="mt-3"><AdminField label="متن جایگزین"><AdminInput value={item?.alt || ""} onChange={(event) => onAltChange?.(event.target.value)} placeholder="مثلاً: نمای محصول" /></AdminField></div>
+          ) : null}
+        </>
+      ) : (
+        <div className="flex h-36 items-center justify-center rounded-2xl border border-dashed border-[color:var(--adm-border)] bg-[var(--adm-surface)] px-5 text-center text-xs leading-6 text-[var(--adm-text-muted)]">برای استفاده از تصویر دوم، گزینه بالا را فعال کن.</div>
+      )}
       {error ? <p className="mt-2 text-xs text-[var(--adm-error)]">{error}</p> : null}
     </div>
   );
@@ -135,28 +142,27 @@ export default function ProductMediaEditor({
           onPreview={setPreviewItem}
         />
 
-        <div className="rounded-2xl border border-[color:var(--adm-border)] bg-[var(--adm-surface-2)] p-4">
-          <label className="mb-3 flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[color:var(--adm-border)] bg-[var(--adm-surface)] px-3 py-2 text-sm font-black text-[var(--adm-text)]">
-            <span><FieldHelpLabel label="نمایش تصویر دوم در کارت محصول" description="اگر فعال باشد، تصویر دوم هنگام تعامل کاربر با کارت محصول نمایش داده می‌شود." /></span>
-            <input type="checkbox" checked={!!doubleTitleImage} onChange={(event) => onDoubleTitleImageChange?.(event.target.checked)} className="h-4 w-4 accent-[var(--adm-primary)]" />
-          </label>
-          {doubleTitleImage ? (
-            <>
-              <MediaPreviewBox item={secondTitleImage} placeholder="تصویر دوم انتخاب نشده" compact onPreview={setPreviewItem} />
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" onClick={() => onPickTitleImage?.("second")} disabled={uploadingMedia} className="inline-flex h-10 items-center justify-center rounded-xl bg-[var(--adm-primary)] px-3 text-xs font-bold text-[var(--adm-on-primary)] transition hover:opacity-90 disabled:opacity-50">انتخاب تصویر دوم</button>
-                <InlineUploadButton label="آپلود عکس" accept="image/*" disabled={uploadingMedia} onChange={(event) => onUploadFile?.(event, "image", "title-second")} />
-                {hasMedia(secondTitleImage) ? <button type="button" onClick={() => onRemoveTitleImage?.("second")} className="h-10 rounded-xl px-3 text-xs font-bold text-[var(--adm-error)] hover:bg-[var(--adm-error-soft)]">حذف</button> : null}
-              </div>
-              {hasMedia(secondTitleImage) ? (
-                <div className="mt-3"><AdminField label="متن جایگزین تصویر دوم"><AdminInput value={secondTitleImage?.alt || ""} onChange={(event) => onChangeTitleImage?.("second", { ...(secondTitleImage || {}), alt: event.target.value })} placeholder="مثلاً: نمای پشت محصول" /></AdminField></div>
-              ) : null}
-              {titleImageSecondError ? <p className="mt-2 text-xs text-[var(--adm-error)]">{titleImageSecondError}</p> : null}
-            </>
-          ) : (
-            <div className="flex h-36 items-center justify-center rounded-2xl border border-dashed border-[color:var(--adm-border)] bg-[var(--adm-surface)] text-center text-xs leading-6 text-[var(--adm-text-muted)]">برای استفاده از تصویر دوم، تیک بالا را فعال کن.</div>
+        <TitleImageSlot
+          label="تصویر دوم کارت محصول"
+          required={isActive && doubleTitleImage}
+          help="اگر فعال باشد، هنگام نگه‌داشتن موس روی کارت محصول جای تصویر اصلی نمایش داده می‌شود."
+          item={secondTitleImage}
+          error={titleImageSecondError}
+          uploadingMedia={uploadingMedia}
+          enabled={!!doubleTitleImage}
+          headerAccessory={(
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[color:var(--adm-border)] bg-[var(--adm-surface)] px-2.5 py-1.5 text-xs font-bold text-[var(--adm-text)]">
+              <input type="checkbox" checked={!!doubleTitleImage} onChange={(event) => onDoubleTitleImageChange?.(event.target.checked)} className="h-4 w-4 accent-[var(--adm-primary)]" />
+              فعال
+            </label>
           )}
-        </div>
+          emptyDescription="تصویر دوم انتخاب نشده"
+          onPick={() => onPickTitleImage?.("second")}
+          onUpload={(event) => onUploadFile?.(event, "image", "title-second")}
+          onRemove={() => onRemoveTitleImage?.("second")}
+          onAltChange={(alt) => onChangeTitleImage?.("second", { ...(secondTitleImage || {}), alt })}
+          onPreview={setPreviewItem}
+        />
       </div>
 
       {uploadingMedia ? (
@@ -191,7 +197,7 @@ export default function ProductMediaEditor({
                       {url ? (
                         type === "video" ? <video src={url} className="h-full w-full object-cover" controls muted preload="metadata" /> : (
                           <button type="button" onClick={() => setPreviewItem(item)} className="group/preview relative h-full w-full cursor-zoom-in" aria-label="بزرگ‌نمایی تصویر گالری">
-                            <img src={url} alt={item.alt || "رسانه محصول"} className="h-full w-full object-cover" loading="lazy" />
+                            <img src={url} alt={item.alt || "رسانه محصول"} className="h-full w-full object-contain" loading="lazy" />
                             <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition group-hover/preview:bg-black/35 group-hover/preview:opacity-100 group-focus-visible/preview:bg-black/35 group-focus-visible/preview:opacity-100"><ZoomIn className="h-7 w-7 text-white drop-shadow" /></span>
                           </button>
                         )

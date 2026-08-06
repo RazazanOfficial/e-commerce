@@ -12,18 +12,7 @@ import {
 import backApis from "@/common";
 import ProductStatusBadge from "./ProductStatusBadge";
 import { getProductImages } from "@/lib/productMedia";
-
-const formatPrice = (price, currency) => {
-  const p = Number(price);
-  if (!Number.isFinite(p)) return "—";
-  const c = String(currency || "IRT").toUpperCase();
-  const suffix = c === "USD" ? "$" : c;
-  try {
-    return `${p.toLocaleString("fa-IR")} ${suffix}`;
-  } catch {
-    return `${p} ${suffix}`;
-  }
-};
+import { formatPriceFa } from "@/lib/currency";
 
 export default function ProductViewModal({ open, onClose, productId }) {
   const [loading, setLoading] = useState(false);
@@ -71,7 +60,7 @@ export default function ProductViewModal({ open, onClose, productId }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <ProductStatusBadge status={product.status} visible={product.visible} />
             <div className="text-sm font-semibold text-[var(--adm-text)]">
-              {formatPrice(product.price, product.currency)}
+              {formatPriceFa(product.price, product.currency)}
             </div>
           </div>
 
@@ -141,7 +130,7 @@ export default function ProductViewModal({ open, onClose, productId }) {
                     <img
                       src={img.url}
                       alt={img.alt}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-contain"
                       loading="lazy"
                     />
                   </div>

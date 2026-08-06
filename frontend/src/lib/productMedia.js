@@ -41,6 +41,11 @@ export const getPrimaryProductImage = (product) => {
   return asImage(legacyPrimary || media.find(isDisplayableImage) || images.find(isDisplayableImage));
 };
 
+export const getSecondaryProductImage = (product) => {
+  if (!product?.doubleTitleImage) return null;
+  return asImage(product?.titleImage?.second);
+};
+
 export const getProductImages = (product) => {
   const primary = getPrimaryProductImage(product);
   const titleSecond = asImage(product?.titleImage?.second);

@@ -5,14 +5,10 @@ import Link from "next/link";
 import apiClient from "@/common/apiClient";
 import backApis from "@/common";
 import Spinner from "@/components/Spinner";
-import { Search } from "lucide-react";
-import { getPrimaryProductImage } from "@/lib/productMedia";
-
-const formatPrice = (value, currency = "IRT") => {
-  const num = Number(value || 0);
-  const formatted = new Intl.NumberFormat("fa-IR").format(num);
-  return `${formatted} ${currency}`;
-};
+import ProductImageLightbox from "@/components/ProductImageLightbox";
+import { Search, ZoomIn } from "lucide-react";
+import { getPrimaryProductImage, getSecondaryProductImage } from "@/lib/productMedia";
+import { formatPriceFa } from "@/lib/currency";
 
 export default function ProductsPage() {
   const [products, setProducts] = useState([]);
@@ -20,6 +16,7 @@ export default function ProductsPage() {
   const [query, setQuery] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
   const [total, setTotal] = useState(0);
+  const [previewImage, setPreviewImage] = useState(null);
 
   useEffect(() => {
     let ignore = false;
@@ -58,6 +55,7 @@ export default function ProductsPage() {
 
   return (
     <main className="min-h-[calc(100vh-7rem)] bg-slate-50 px-4 py-8">
+      <ProductImageLightbox image={previewImage} onClose={() => setPreviewImage(null)} />
       <section className="mx-auto max-w-7xl">
         <div className="mb-8 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
           <h1 className="text-2xl font-black text-slate-900 md:text-3xl">محصولات</h1>
@@ -93,29 +91,33 @@ export default function ProductsPage() {
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {products.map((product) => {
                 const primary = getPrimaryProductImage(product);
+                const secondary = getSecondaryProductImage(product);
                 return (
-                  <Link
-                    key={product._id || product.slug}
-                    href={`/products/${product.slug}`}
-                    className="group overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200 transition hover:-translate-y-1 hover:shadow-lg"
-                  >
-                    <div className="aspect-square bg-slate-100">
+                  <article key={product._id || product.slug} className="group overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200 transition hover:-translate-y-1 hover:shadow-lg">
+                    <div className="group/image relative aspect-square overflow-hidden bg-slate-100">
                       {primary?.url ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={primary.url}
-                          alt={primary.alt || product.title}
-                          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                          loading="lazy"
-                        />
+                        <>
+                          <Link href={`/products/${product.slug}`} className="absolute inset-0" aria-label={`مشاهده ${product.title}`}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={primary.url} alt={primary.alt || product.title} className="h-full w-full object-contain p-4 transition duration-300" loading="lazy" />
+                            {secondary?.url ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={secondary.url} alt={secondary.alt || `${product.title} - تصویر دوم`} className="absolute inset-0 h-full w-full bg-slate-100 object-contain p-4 opacity-0 transition duration-300 group-hover/image:opacity-100 group-focus-within/image:opacity-100" loading="lazy" />
+                            ) : null}
+                          </Link>
+                          <div className="pointer-events-none absolute inset-0 bg-black/0 transition group-hover/image:bg-black/25 group-focus-within/image:bg-black/25" />
+                          <button type="button" onClick={() => setPreviewImage(secondary || primary)} className="absolute left-1/2 top-1/2 z-10 inline-flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-900 opacity-0 shadow-xl transition hover:scale-105 group-hover/image:opacity-100 group-focus-within/image:opacity-100" aria-label="بزرگ‌نمایی تصویر محصول">
+                            <ZoomIn className="h-6 w-6" />
+                          </button>
+                        </>
                       ) : (
                         <div className="flex h-full items-center justify-center text-sm text-slate-400">
                           بدون تصویر
                         </div>
                       )}
                     </div>
-                    <div className="p-4">
-                      <h2 className="line-clamp-2 min-h-12 text-base font-extrabold text-slate-900">
+                    <Link href={`/products/${product.slug}`} className="block p-4">
+                      <h2 className="line-clamp-2 min-h-12 text-base font-extrabold text-slate-900 transition group-hover:text-blue-700">
                         {product.title}
                       </h2>
                       <p className="mt-2 line-clamp-2 min-h-10 text-xs leading-5 text-slate-500">
@@ -123,14 +125,14 @@ export default function ProductsPage() {
                       </p>
                       <div className="mt-4 flex items-center justify-between gap-3">
                         <span className="text-sm font-black text-blue-700">
-                          {formatPrice(product.price, product.currency)}
+                          {formatPriceFa(product.price, product.currency)}
                         </span>
                         <span className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-500">
                           جزئیات
                         </span>
                       </div>
-                    </div>
-                  </Link>
+                    </Link>
+                  </article>
                 );
               })}
             </div>
