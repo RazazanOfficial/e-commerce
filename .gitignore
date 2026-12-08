@@ -1,5 +1,8 @@
 # dependencies
 node_modules/
+
+# Temporary agent artifacts
+/.agent-work/
 .pnp
 .pnp.*
 .yarn/*
