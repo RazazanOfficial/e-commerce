@@ -24,4 +24,15 @@ Use this log for milestones and evidence that a later chat would otherwise have 
 ### Phase 03.2 · Foundation acceptance
 
 - MeriJ accepted the smoke-test report, `AGENTS.md` and the three agent definitions. Recorded the pre-product runtime baseline requirement in `AGENTS.md`. Phase 02 runtime validation remains open.
-- Git integration is pending on `chore/ai-foundation`, based on `6844f4f`. MeriJ runs the Git integration commands and keeps the untracked SEO guide out of the commit. Phase 04 activates the external reviewer separately.
+- Foundation commit `75a72ae` was merged into `main` at `25f8283`. Local `main` and its tracking ref matched the merge at Phase 04.4 intake. MeriJ reported the push and the SEO guide was still untracked.
+
+## Phase 04.4 · Adaptive multi-model review
+
+- Branched `docs/adaptive-multi-model-review` from `25f8283`. Recorded the dedicated Claude Project, when to ask for review, the manual-transfer workflow and how to verify and classify findings in the [review protocol](engineering/multi-model-review.md).
+- Traced public and admin product responses at the base revision. Five relevant backend files passed `node --check`. The Phase 02 runtime baseline and response-contract tests remain open. No product code was changed.
+- Prepared the [Phase 04.5 packet](engineering/reviews/phase-04.5-public-product-response.md) for a source-based first pass and left submission to MeriJ.
+
+## Phase 04.5 · Review validation and closure
+
+- Validated Claude's manually supplied review on `docs/adaptive-multi-model-review` at `25f8283`. The [validation record](engineering/reviews/phase-04.5-validation.md) covers F1–F8, T1–T13, product decisions and the recommended public response boundary. Seven backend files passed syntax checks. HTTP behavior and Phase 02 runtime baseline remain open.
+- Phase 04 manual workflow is complete and ready for Git integration by MeriJ. Codex access to Claude and automated browser submission remain **UNVERIFIED**.
