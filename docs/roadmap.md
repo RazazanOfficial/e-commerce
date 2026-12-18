@@ -3,9 +3,9 @@
 | Phase | Scope | State |
 | --- | --- | --- |
 | 01 | Project Discovery | Completed |
-| 02 | Baseline & Git Recovery | Git synchronized; runtime validation pending |
+| 02 | Baseline & Git Recovery | Local Windows runtime verified |
 | 03 | AI Engineering Foundation | Completed and merged into `main` at `25f8283`. |
-| 04 | Multi-Model Review | Manual review and validation complete. Git integration pending. Direct Claude access and automated browser submission remain UNVERIFIED. |
+| 04 | Multi-Model Review | Manual review and validation integrated at `7515bfd`. Direct Claude access and automated browser submission remain UNVERIFIED. |
 | 05 | Security & Stability | Planned |
 | 06 | Database Decision & Benchmark | Planned |
 | 07 | Testing & Linux Infrastructure | Planned |
@@ -21,9 +21,8 @@
 
 | Priority and milestone | Item | Evidence or acceptance |
 | --- | --- | --- |
-| P0 · Product work | Reproduce locked dependencies in an approved isolated checkout | Windows installs drift from both lockfiles. Tiptap and AWS SDK v3 are missing. Use clean installs from each lockfile. |
-| P0 · Product work | Complete runtime baseline verification | Full backend tests and frontend build remain open. Run lint including JSX, build on Linux, and smoke-test catalog, Auth and media with synthetic data. Record actual results. |
-| P0 · Linux build | Correct logo filename casing | Header and Auth import `Logo.png`, while Git records `logo.png`. Verify a clean case-sensitive build. |
+| P1 · Phase 07 Linux infrastructure | Verify the baseline in an isolated Linux environment | WSL is unavailable and Docker was not found on the recovery host. Repeat lockfile installs, checks, the case-sensitive build and synthetic smoke runs on Linux. Both logo imports now match Git's lowercase path. |
+| P1 · Media integration | Verify against an isolated S3-compatible service | Windows smoke covered presign, PUT, HEAD, metadata commit, list and read with a loopback stub. Verify provider signature validation, bucket operations and browser CORS with a real test service. |
 | P0 · Public deployment | Review and remediate dependency advisories | Locked Next.js `15.4.11` and sharp `0.34.5` require attention for Linux Image Optimization. Locked Axios `1.19.0` falls within a Node adapter advisory. Check relevant advisories and dependency paths before selecting patched versions. [Next.js](https://github.com/advisories/GHSA-2464-fhr4-w9xw) · [Axios](https://github.com/advisories/GHSA-m8m8-qj5v-23w3) |
 | P0 · Public deployment | Restrict public product responses | Static review confirmed the shared formatter can pass through stored `variants[].cost`, internal related tags, quantities, low-stock threshold and full review plain text in list and detail. Root `cost` is excluded by default. Separate public output allowlists from the admin contract and verify both endpoints in isolated HTTP integration. See the [validation record](engineering/reviews/phase-04.5-validation.md). |
 | P0 · Production Auth | Make OTP delivery and consumption reliable | Production sender has no delivery provider. Design retry and atomic consume behavior, and verify cookie, origin and rate-limit behavior behind the reverse proxy. |
@@ -36,4 +35,4 @@
 | P2 · Scale and catalog quality | Measure catalog search, payload size and currency sort semantics | Obtain representative measurements and establish ordering behavior for multiple currencies. |
 | P2 · Product follow-up | Review local SEO notes during the UX and storefront phases | Use the preserved guide as product context and verify the current category metadata, JSON-LD, and reported editor behavior before making changes. |
 
-Complete runtime verification before product changes. Baseline-only or security fixes needed to achieve that gate require their own approved task scope.
+The verified Windows baseline supports local product work. Track Linux verification in Phase 07 and address public deployment blockers in their own tasks.

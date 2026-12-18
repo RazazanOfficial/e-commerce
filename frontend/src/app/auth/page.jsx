@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { StarsIcon } from "lucide-react";
 import { toast } from "react-toastify";
 
-import Logo from "@/assets/images/Logo.png";
+import Logo from "@/assets/images/logo.png";
 import apiClient from "@/common/apiClient";
 import backApis from "@/common";
 import { InputField } from "@/components/ui/Inputs";

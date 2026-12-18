@@ -64,6 +64,7 @@ app.use(errorHandler);
 
 //* 🟢 Server Bootstrap
 const PORT = process.env.PORT || 9999;
+const HOST = process.env.HOST || undefined;
 
 const startServer = async () => {
   try {
@@ -76,7 +77,7 @@ const startServer = async () => {
     }
     startAuthOtpCleanupInterval();
 
-    return app.listen(PORT, () => {
+    return app.listen(PORT, HOST, () => {
       console.table({
         "Server Status": "Running",
         Port: PORT.toString(),
