@@ -10,6 +10,8 @@ Use this log for milestones and evidence that a later chat would otherwise have 
 
 - Fetched GitHub and fast-forwarded `main` from `eeaa8b0` to `6844f4f`. Preserved the untracked SEO guide. Phase 02 verification and unresolved blockers are in [status](status.md) and the [backlog](roadmap.md#backlog).
 - MeriJ approved retaining MongoDB pending a Phase 06 benchmark. See [ADR 0001](decisions/0001-keep-mongodb-pending-benchmark.md).
+- Recovered the Windows runtime on `fix/phase-02-runtime-baseline` from `7515bfd`. Fixed logo import casing and removed the build-time Google Fonts dependency, using the existing local Vazir and system fallbacks. Added an optional API bind host for loopback testing.
+- Both lockfile installs, 60 Backend syntax checks, 8 Backend tests and the Frontend build passed. Lint reported 17 warnings and zero errors. Catalog, Auth and local media smoke checks passed, and the sample catalog and product detail rendered in the browser. The [restart instructions](development.md#restart-the-windows-phase-02-sandbox) use workspace fixtures. Linux verification moved to Phase 07.
 
 ## Phase 03 · Foundation
 

@@ -46,7 +46,7 @@ html, body {
 }
 
 body {
-  font-family: "AppFont", var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  font-family: "AppFont", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
   direction: rtl;
 }
 
